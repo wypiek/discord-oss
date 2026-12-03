@@ -13,11 +13,9 @@ const appeal = async (req: Request, res: Response) => {
         where: { id: req.params.classification_id as string, user_id: req.user_id },
     });
     if (!violation) throw new HTTPError("Unknown violation", 404);
-    if (violation.appeal_status != null) throw new HTTPError("This violation has already been appealed", 400);
-
     const signal = Number.isInteger(req.body?.signal) && req.body.signal >= 0 && req.body.signal <= 3 ? req.body.signal : null;
     const userInput = typeof req.body?.user_input === "string" ? req.body.user_input : null;
-    await requestAppeal(violation, signal, userInput);
+    if (!(await requestAppeal(violation, signal, userInput))) throw new HTTPError("This violation has already been appealed", 400);
     res.sendStatus(204);
 };
 

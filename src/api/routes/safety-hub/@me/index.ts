@@ -27,6 +27,7 @@ router.get(
                 discriminator: true,
                 disabled: true,
                 account_standing: true,
+                age_restricted_until: true,
                 suspended_until: true,
             },
         });

@@ -46,6 +46,9 @@ export class UserViolation extends BaseClass {
     @Column({ type: "int", nullable: true })
     appeal_status?: number | null; // AppealStatusValue, null until the user appeals
 
+    @Column({ default: false })
+    wallet_age_underage: boolean = false;
+
     @Column({ type: "timestamptz", nullable: true })
     appealed_at?: Date | null;
 

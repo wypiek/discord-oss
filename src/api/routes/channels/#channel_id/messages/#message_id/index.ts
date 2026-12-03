@@ -135,13 +135,15 @@ router.patch(
                     encrypted: !!body.encrypted,
                 });
         }
-        if (message.guild_id && body.content !== undefined && body.content !== message.content) {
+        if (message.guild_id && message.author_id === req.user_id) {
             const channel = await Channel.findOneOrFail({ where: { id: channel_id } });
             await checkAutomod({
                 guild_id: message.guild_id,
                 channel,
                 user_id: req.user_id,
-                content: body.content ?? "",
+                content: body.content === undefined ? message.content : body.content,
+                attachmentCount: (body.attachments ?? message.attachments)?.length ?? 0,
+                applicationOnly: body.content === undefined || body.content === message.content,
                 permission: permissions,
                 message_id: message.id,
             });

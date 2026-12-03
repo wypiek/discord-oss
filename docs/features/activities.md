@@ -23,6 +23,10 @@ Starting an activity needs a voice state in the channel, and in a server the Use
 
 The iframe gets a signed proxy ticket that is valid for 12 hours. An activity backend checks who is in an instance with `GET /applications/:id/activity-instances/:instance_id` and its bot token.
 
+## App Channels
+
+Add an App channel and choose a bot installed in the server with a published embedded activity. The channel stores the selected application ID and uses the existing channel permissions. Starting the bound activity requires View Channel and Use Activities and uses a gateway session without a voice connection.
+
 ## Whiteboard
 
 The server ships one activity, a shared whiteboard, owned by the `official` system account. Boards live in memory and are gone once their instance ends, except in a Server Hub, where the board is saved with the hub's channel and comes back on the next launch. A Server Hub's whiteboard starts without a voice connection, see [server-hub.md](server-hub.md#whiteboard).
@@ -31,3 +35,9 @@ The server ships one activity, a shared whiteboard, owned by the `official` syst
 
 - The RPC `AUTHORIZE` and `AUTHENTICATE` commands. Activities only get the handshake and the commands that need no OAuth2 scope.
 - Proxying WebSocket upgrades to external targets.
+
+## Guild Rooms
+
+Open a voice channel in Living Room 2 to see the room controls. Spatial audio pans each participant toward their seat and lowers their volume with distance. Each listener can switch it off. Microphones and shared video audio use their existing paths.
+
+The duck and plants are shared room objects. Letters go to one participant in the voice channel. They appear in that person's room inbox for up to 30 minutes. Blocking either way prevents delivery and hides previous letters from that sender. Letters and interactions are held in memory by the room's API process.

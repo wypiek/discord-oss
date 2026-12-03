@@ -1,5 +1,6 @@
 import { route } from "@spacebar/api/middlewares";
 import { DetectableGames } from "@spacebar/api/util";
+import { gamePlatformAvailability } from "@spacebar/api/util/utility/games";
 import { Request, Response, Router } from "express";
 
 const router: Router = Router({ mergeParams: true });
@@ -12,7 +13,7 @@ router.get("/", route({ responses: { 200: {} } }), async (req: Request, res: Res
             id: game.id,
             name: game.name,
             icon: game.icon_hash ?? null,
-            platform_availability: [],
+            platform_availability: gamePlatformAvailability(game),
         })),
     );
 });

@@ -140,6 +140,22 @@ try {
                 text("# Components v2 native proof"),
                 {
                     type: 9,
+                    components: [text("Section with overflow actions")],
+                    accessory: {
+                        type: 25,
+                        groups: [
+                            {
+                                label: "Deployment",
+                                components: [
+                                    { type: 26, style: 2, label: "Retry deployment", description: "Start another deployment", custom_id: "retry-deployment" },
+                                    { type: 26, style: 3, label: "View logs", url: "https://example.invalid/logs" },
+                                ],
+                            },
+                        ],
+                    },
+                },
+                {
+                    type: 9,
                     components: [text("Section with local thumbnail")],
                     accessory: { type: 11, media: { url: "attachment://proof-logo.png" } },
                 },
@@ -188,7 +204,8 @@ try {
     assert.equal(file.name, "proof.txt");
     assert.equal(file.size, 26);
     assert.ok(file.file.attachment_id);
-    assert.ok(message.components[0].components[1].accessory.media.proxy_url.startsWith(origin));
+    const thumbnail = message.components[0].components.find((item) => item.type === 9 && item.accessory.type === 11);
+    assert.ok(thumbnail.accessory.media.proxy_url.startsWith(origin));
     const nested = message.components[0].components.find((item) => item.type === 9 && item.accessory.type === 2).accessory;
     assert.ok(nested.id > 0);
     log("all v2 layouts, generated IDs and authoritative local media metadata");
@@ -261,6 +278,19 @@ try {
     await page.goto(`${origin}/channels/${guild.id}/${channel.id}`);
     await page.getByText("Components v2 native proof", { exact: true }).waitFor({ timeout: 45000 });
     await page.getByText("Section with local thumbnail", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "Message actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: /Retry deployment/ }).click();
+    let overflowEvent;
+    for (let attempt = 0; attempt < 100; attempt++) {
+        overflowEvent = botGateway.events.find((item) => item.t === "INTERACTION_CREATE" && item.d.data?.custom_id === "retry-deployment");
+        if (overflowEvent) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(overflowEvent, "Overflow action must reach the bot gateway");
+    assert.equal(overflowEvent.d.data.component_type, 26);
+    assert.ok(overflowEvent.d.data.id > 0);
+    success(await call("POST", `/interactions/${overflowEvent.d.id}/${overflowEvent.d.token}/callback`, null, { type: 6 }), 204);
+    log("grouped overflow actions render and reach the bot gateway");
     await page.getByText("proof.txt", { exact: true }).first().waitFor();
     await page.getByText("Incoming webhook v2 container", { exact: true }).waitFor();
     await page.waitForFunction(() => [...document.images].filter((image) => image.src.includes("/attachments/") && image.complete && image.naturalWidth > 1).length >= 2);

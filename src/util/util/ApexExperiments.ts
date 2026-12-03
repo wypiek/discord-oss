@@ -23,6 +23,10 @@ const defaults: Record<string, { variant: number; config?: object }> = {
     "2026-08-badge-management": { variant: 1 },
     "2026-03-wysiwyg-user-profile-editing": { variant: 1 },
     "2026-06-gummy-bears": { variant: 1 },
+    "2026-10-add-server-join-first": { variant: 1 },
+    "2026-10-stage-unified-call-user": { variant: 1 },
+    "2026-09-game-search-row": { variant: 1 },
+    "2026-09-friends-sidebar": { variant: 2 },
 };
 
 export const ROLLOUT_BUCKETS = 10000;
@@ -77,6 +81,9 @@ export function getUserExperiments(userId?: string): UserExperimentAssignment[] 
 const guildDefaults: Record<string, { variant: number; config?: object }> = {
     "2026-04_server_theme": { variant: 1, config: { enabled: true, inExperiment: true, gatesApex: false, rollbackEnabled: false } },
     "2026-09-guild-spaces": { variant: 1, config: { enabled: true } },
+    "2026-10-guild-bulk-role-actions": { variant: 1 },
+    "2026-07-app-channels": { variant: 1 },
+    "2026-09-automod-application-rules": { variant: 1 },
 };
 
 export function getGuildExperiments(guildId: string) {

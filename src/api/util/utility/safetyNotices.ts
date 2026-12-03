@@ -1,7 +1,9 @@
 import { isSqlite } from "@spacebar/database/Sql";
-import { Message, User, UserViolation } from "@spacebar/database";
+import { getDatabase, Message, User, UserViolation } from "@spacebar/database";
 import { Config, emitEvent, getRights, MessageUpdateEvent } from "@spacebar/util";
 import { AccountStandingState, AdminViolationCreateSchema, AppealStatusValue, Embed, EmbedType } from "@spacebar/schemas";
+import { IsNull } from "typeorm";
+import { isAgeViolation, lockAgeRestriction, refreshAgeRestriction } from "./ageAppeals";
 import { accountStanding, getUserViolations, VIOLATION_TYPE_LABELS } from "./accountStanding";
 import { standingLink } from "./safetyMessageText";
 import { getSystemAccount, sendSystemDM } from "./systemAccounts";
@@ -77,7 +79,7 @@ export async function notifyStandingDrop(user_id: string, before: AccountStandin
 export async function currentStanding(user_id: string) {
     const user = await User.findOneOrFail({
         where: { id: user_id },
-        select: { id: true, disabled: true, account_standing: true, suspended_until: true },
+        select: { id: true, disabled: true, account_standing: true, age_restricted_until: true, suspended_until: true },
     });
     return accountStanding(user, await getUserViolations(user_id));
 }
@@ -125,11 +127,15 @@ async function staffMembers() {
 
 /** Records the user's appeal and sends every staff member a review to vote on. */
 export async function requestAppeal(violation: UserViolation, signal: number | null, userInput: string | null) {
-    violation.appeal_status = AppealStatusValue.REVIEW_PENDING;
-    violation.appealed_at = new Date();
-    violation.appeal_signal = signal;
-    violation.appeal_user_input = userInput?.slice(0, 2000) || null;
-    await violation.save();
+    const appeal = {
+        appeal_status: AppealStatusValue.REVIEW_PENDING,
+        appealed_at: new Date(),
+        appeal_signal: signal,
+        appeal_user_input: userInput?.slice(0, 2000) || null,
+    };
+    const { affected } = await UserViolation.update({ id: violation.id, appeal_status: IsNull() }, appeal);
+    if (!affected) return false;
+    Object.assign(violation, appeal);
 
     const [user, appeals] = await Promise.all([User.findOneOrFail({ where: { id: violation.user_id }, select: { id: true, username: true } }), getSystemAccount("appeals")]);
     const votes = ["✅", "❌"].map((name) => ({
@@ -151,8 +157,8 @@ export async function requestAppeal(violation: UserViolation, signal: number | n
             console.error(`[Safety] couldn't send an appeal review to ${staffId}`, e);
         }
     }
-    violation.appeal_review_messages = sent;
-    await violation.save();
+    await UserViolation.update(violation.id, { appeal_review_messages: sent });
+    return true;
 }
 
 /**
@@ -161,9 +167,17 @@ export async function requestAppeal(violation: UserViolation, signal: number | n
  */
 export async function resolveAppeal(violation: UserViolation, approved: boolean, staffId: string) {
     if (violation.appeal_status !== AppealStatusValue.REVIEW_PENDING) return false;
-    violation.appeal_status = approved ? AppealStatusValue.CLASSIFICATION_INVALIDATED : AppealStatusValue.CLASSIFICATION_UPHELD;
-    violation.appeal_resolved_by = staffId;
-    await violation.save();
+    const decision = { appeal_status: approved ? AppealStatusValue.CLASSIFICATION_INVALIDATED : AppealStatusValue.CLASSIFICATION_UPHELD, appeal_resolved_by: staffId };
+    if (isAgeViolation(violation)) {
+        const applied = await getDatabase()!.transaction(async (manager) => {
+            const user = await lockAgeRestriction(manager, violation.user_id);
+            const update = await manager.update(UserViolation, { id: violation.id, appeal_status: AppealStatusValue.REVIEW_PENDING }, decision);
+            if (user.age_restricted_until && update.affected) await refreshAgeRestriction(manager, user.id);
+            return !!update.affected;
+        });
+        if (!applied) return false;
+    } else await UserViolation.update(violation.id, decision);
+    Object.assign(violation, decision);
 
     const { general } = Config.get();
     const learnMore = general.tosPage || general.frontPage;
@@ -233,7 +247,7 @@ export const PERMANENT_VIOLATION_EXPIRY = new Date("2100-01-01T00:00:00Z");
 
 export async function issueViolation(user_id: string, body: AdminViolationCreateSchema, issued_by: string, flagged_content: unknown[] = []) {
     const before = await currentStanding(user_id);
-    const violation = await UserViolation.create({
+    const violation = UserViolation.create({
         user_id,
         classification_type: body.classification_type,
         description: body.description.trim(),
@@ -244,7 +258,16 @@ export async function issueViolation(user_id: string, body: AdminViolationCreate
         flagged_content,
         issued_by,
         expires_at: body.expires_in_days ? new Date(Date.now() + body.expires_in_days * 24 * 60 * 60 * 1000) : PERMANENT_VIOLATION_EXPIRY,
-    }).save();
+    });
+    if (isAgeViolation(violation)) {
+        await getDatabase()!.transaction(async (manager) => {
+            await lockAgeRestriction(manager, user_id);
+            await manager.save(violation);
+            await refreshAgeRestriction(manager, user_id);
+        });
+        const { revokeUserSessions } = await import("./instanceAutomod.js");
+        await quietly("revoke sessions after an age restriction", revokeUserSessions(user_id, "Suspended for a minimum age violation"));
+    } else await violation.save();
     await notifyViolation(violation);
     await notifyStandingDrop(user_id, before, await currentStanding(user_id), violation.id);
     return violation;

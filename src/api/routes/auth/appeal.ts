@@ -47,6 +47,7 @@ router.post(
                 username: true,
                 join_status: true,
                 suspended_until: true,
+                age_restricted_until: true,
                 disabled: true,
                 flags: true,
                 account_standing: true,
@@ -72,11 +73,22 @@ router.post(
                 if (mfa) return res.json({ mfa: true, ticket: mfa.ticket, totp: mfa.totp, backup: mfa.backup, webauthn: mfa.webauthn });
             }
         }
-        const verified = { appeal_ticket: signTicket({ typ: "appeal", uid: user.id }, 30 * 60) };
+        const { ageAppealState } = await import("@spacebar/api/util/utility/ageAppeals.js");
+        const ageAppeal = await ageAppealState(user);
+        const walletAvailable = ageAppeal && (await import("@spacebar/api/util/utility/googleWalletAge.js")).googleWalletAvailable();
+        const verified = {
+            appeal_ticket: signTicket({ typ: "appeal", uid: user.id }, 30 * 60),
+            ...(ageAppeal && { age_appeal_status: ageAppeal.status, age_wallet_available: walletAvailable, age_manual_available: ageAppeal.violation.appeal_status == null }),
+        };
 
         const text = message?.trim();
         if (message !== undefined && !text) throw FieldErrors({ message: { code: "BASE_TYPE_REQUIRED", message: "Write a message for the moderators." } });
-        if (!text) return res.json({ ...publicAppealState(await appealState(user)), ...verified });
+        if (!text) {
+            const state = publicAppealState(await appealState(user));
+            if (!state.restricted && user.age_restricted_until && user.age_restricted_until > new Date())
+                return res.json({ ...state, restricted: true, restriction: "suspended", reason: "This account has an active minimum age violation.", ...verified });
+            return res.json({ ...state, ...verified });
+        }
         const { state, created } = await submitAppeal(user, text);
         if (state.restricted && !created && state.appeal && state.appeal.message !== text.slice(0, APPEAL_MESSAGE_LIMIT))
             throw FieldErrors({ message: { code: "APPEAL_ALREADY_SENT", message: "You already sent an appeal for this. A moderator will look at it." } });

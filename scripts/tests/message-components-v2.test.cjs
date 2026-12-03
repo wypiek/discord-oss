@@ -90,6 +90,25 @@ test("v2 messages reject legacy fields and never remove the v2 flag", () => {
     assert.deepEqual(componentMessageErrors({}, 32768), {});
 });
 
+test("overflow groups share the message's ID budget and only enabled interactive items resolve", () => {
+    const retry = { type: 26, id: 8, style: 2, label: "Retry", description: "Try again", custom_id: "retry" };
+    const link = { type: 26, style: 3, label: "Logs", url: "https://example.invalid/logs" };
+    const section = (items, disabled = false) => ({ type: 9, components: [text()], accessory: { type: 25, groups: [{ label: "Actions", components: items }], disabled } });
+    valid([section([retry, link])]);
+    invalid([section([retry, link])], 0);
+    invalid([section([retry]), row(button("retry"))]);
+    invalid([section([retry, { ...link, id: 8 }])]);
+    invalid([section([{ ...link, custom_id: "link" }])]);
+    invalid([section([{ ...link, url: "file:///tmp/logs" }])]);
+    invalid([section(Array.from({ length: 38 }, () => link))]);
+    invalid([retry]);
+    assert.equal(findMessageComponent([section([retry, link])], "retry", 26), retry);
+    assert.equal(findMessageComponent([section([retry, link], true)], "retry", 26), undefined);
+    assert.equal(findMessageComponent([section([{ ...retry, disabled: true }])], "retry", 26), undefined);
+    assert.equal(findMessageComponent([section([retry, link])], "retry", 2), undefined);
+    assert.equal(findMessageComponent([section([link])], undefined, 26), undefined);
+});
+
 function loadFunction(name, globals = {}, file = "Message.ts") {
     const source = ts.createSourceFile(file, fs.readFileSync(path.join(__dirname, "../../src/api/util/handlers", file), "utf8"), ts.ScriptTarget.Latest, true);
     const declaration = source.statements.find((statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === name);

@@ -661,6 +661,10 @@ async function consumeEvent(this: WebSocket, opts: EventOpts): Promise<void> {
         case "VOICE_CHANNEL_START_TIME_UPDATE":
             if (!guild_id || !canSee(this, guild_id, data?.id)) return;
             break;
+        case "GUILD_ROOM_UPDATE":
+        case "GUILD_ROOM_DISCONNECT":
+            if (!guild_id || !opts.channel_id || !canSee(this, guild_id, opts.channel_id)) return;
+            break;
         case "GUILD_SCHEDULED_EVENT_CREATE":
         case "GUILD_SCHEDULED_EVENT_UPDATE":
         case "GUILD_SCHEDULED_EVENT_DELETE":

@@ -1,6 +1,10 @@
 import { Snowflake } from "../../Identifiers";
 
-export type AutomodRuleTriggerMetadata = AutomodMentionSpamRule | AutomodSuspectedSpamRule | AutomodCommonlyFlaggedWordsRule | AutomodCustomWordsRule;
+export type AutomodRuleTriggerMetadata = AutomodMentionSpamRule | AutomodSuspectedSpamRule | AutomodCommonlyFlaggedWordsRule | AutomodCustomWordsRule | AutomodApplicationRule;
+
+export interface AutomodApplicationRule {
+    application_id: Snowflake;
+}
 
 export class AutomodMentionSpamRule {
     mention_total_limit: number;
@@ -32,6 +36,7 @@ export enum AutomodRuleTriggerType {
     MENTION_SPAM = 5,
     USER_PROFILE = 6,
     GUILD_POLICY = 7,
+    APPLICATION = 8,
 }
 
 export enum AutomodKeywordPresetType {

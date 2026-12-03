@@ -5,6 +5,7 @@ import { Config, emitEvent } from "@spacebar/util/util";
 import { Channel } from "../entities/Channel";
 import { Member } from "../entities/Member";
 import { VoiceState } from "../entities/VoiceState";
+import { GuildRooms } from "./GuildRooms";
 import { PrivateCalls } from "./PrivateCalls";
 import { GoLiveStreams } from "./StreamPreviews";
 import { StageInstances } from "./StageInstances";
@@ -30,6 +31,8 @@ export class VoiceChannels {
         if (!joined) {
             await GoLiveStreams.end(userId);
             await ActivityInstances.userLeftChannel(channelId, userId);
+            if (guildId && GuildRooms.leave(channelId, userId))
+                await emitEvent({ event: "GUILD_ROOM_DISCONNECT", guild_id: guildId, channel_id: channelId, data: { user_id: userId, room_id: channelId } });
         }
         if (!guildId) return joined ? PrivateCalls.join(channelId, userId) : PrivateCalls.leave(channelId);
 

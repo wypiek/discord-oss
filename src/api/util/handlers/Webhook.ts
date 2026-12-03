@@ -71,14 +71,17 @@ export function applyWebhookComponents(webhook: Webhook, body: WebhookExecuteSch
         components?: Node[];
         accessory?: Node;
         component?: Node;
+        groups?: { components: Node[] }[];
     };
     const interactive = (nodes: Node[]): boolean =>
         nodes.some(
             (node) =>
                 !!node &&
                 ((node.type === 2 && node.style !== 5 && node.style !== 6) ||
+                    (node.type === 26 && node.style !== 3) ||
                     [3, 4, 5, 6, 7, 8].includes(node.type ?? 0) ||
-                    interactive([...(node.components ?? []), ...(node.accessory ? [node.accessory] : []), ...(node.component ? [node.component] : [])])),
+                    interactive([...(node.components ?? []), ...(node.accessory ? [node.accessory] : []), ...(node.component ? [node.component] : [])]) ||
+                    (node.type === 25 && Array.isArray(node.groups) && node.groups.some((group) => Array.isArray(group?.components) && interactive(group.components)))),
         );
     if (interactive(body.components as Node[]))
         throw FieldErrors({

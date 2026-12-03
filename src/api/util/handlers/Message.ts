@@ -211,12 +211,13 @@ async function processMedia(media: UnfurledMediaItem, messageId: string, batchId
 }
 
 export function assignComponentIds(components: unknown[]) {
-    type Node = { id?: number; components?: Node[]; accessory?: Node; component?: Node };
+    type Node = { id?: number; components?: Node[]; accessory?: Node; component?: Node; groups?: { components: Node[] }[] };
     const walk = (nodes: Node[], visit: (node: Node) => void) => {
         for (const node of nodes) {
             if (!node || typeof node !== "object") continue;
             visit(node);
             walk([...(Array.isArray(node.components) ? node.components : []), ...(node.accessory ? [node.accessory] : []), ...(node.component ? [node.component] : [])], visit);
+            for (const group of node.groups ?? []) walk(group.components, visit);
         }
     };
     const used = new Set<number>();

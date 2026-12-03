@@ -36,6 +36,73 @@ export type ExecutableList = { etag: string; body: Buffer; gzip: Buffer };
 const EXECUTABLE_OSES: Record<ExecutablePlatform, string[]> = { darwin: ["darwin"], win32: ["win32"], linux: ["linux", "win32"] };
 const PLATFORM_IDS: Record<string, number> = { win32: 0, linux: 6, darwin: 7 };
 const executableLists = new WeakMap<GameIndex, Map<ExecutablePlatform, ExecutableList>>();
+type MinimalDetectable = Pick<DetectableGame, "id" | "name" | "aliases" | "executables" | "third_party_skus">;
+type DetectableCatalog = "games" | "non-games";
+const minimalCatalogs = new Map<DetectableCatalog, { expires: number; request: Promise<MinimalDetectable[]> }>();
+const DISTRIBUTOR_PLATFORMS: Record<string, string> = {
+    steam: "desktop",
+    epic: "desktop",
+    battlenet: "desktop",
+    uplay: "desktop",
+    google_play: "mobile",
+    app_store: "mobile",
+    apple: "mobile",
+    xbox: "console",
+    playstation: "console",
+    nintendo: "console",
+};
+
+export function gamePlatformAvailability(game: DetectableGame): string[] {
+    const platforms = new Set<string>();
+    for (const executable of game.executables ?? []) {
+        const os = (executable as { os?: string } | null)?.os;
+        if (os && Object.hasOwn(PLATFORM_IDS, os)) platforms.add("desktop");
+        if (os === "android" || os === "ios") platforms.add("mobile");
+    }
+    for (const sku of game.third_party_skus ?? []) {
+        const distributor = (sku as { distributor?: string } | null)?.distributor;
+        if (distributor && Object.hasOwn(DISTRIBUTOR_PLATFORMS, distributor)) platforms.add(DISTRIBUTOR_PLATFORMS[distributor]);
+    }
+    return ["desktop", "mobile", "console"].filter((platform) => platforms.has(platform));
+}
+
+function minimalDetectable(game: DetectableGame): MinimalDetectable {
+    const { id, name, aliases, executables, third_party_skus } = game;
+    return {
+        id,
+        name,
+        ...(aliases?.length && { aliases }),
+        ...(executables?.length && { executables }),
+        ...(third_party_skus?.length && { third_party_skus }),
+    };
+}
+
+function fetchMinimalCatalog(catalog: DetectableCatalog): Promise<MinimalDetectable[]> {
+    if (!Config.get().externalRequests.discordGames) return Promise.resolve([]);
+    const existing = minimalCatalogs.get(catalog);
+    if (existing && existing.expires > Date.now()) return existing.request;
+    const request = (async () => {
+        const response = await fetch(`https://cdn.discordapp.com/detectables/${catalog}-v1.json`, { redirect: "error", signal: AbortSignal.timeout(15_000) });
+        if (!response.ok) throw new Error(`Could not load ${catalog} detectables`);
+        const games: unknown = await response.json();
+        if (!Array.isArray(games) || !games.every((game) => game && typeof game.id === "string" && typeof game.name === "string"))
+            throw new Error(`Invalid ${catalog} detectables`);
+        return games.map(minimalDetectable);
+    })().catch(() => {
+        if (minimalCatalogs.get(catalog)?.request === request) minimalCatalogs.set(catalog, { expires: Date.now() + 60_000, request });
+        return existing?.request ?? [];
+    });
+    minimalCatalogs.set(catalog, { expires: Date.now() + TTL, request });
+    return request;
+}
+
+export async function minimalDetectables(catalog: DetectableCatalog): Promise<MinimalDetectable[]> {
+    const remote = await fetchMinimalCatalog(catalog);
+    if (catalog === "non-games") return remote;
+    const local = remote.length ? (await CustomGame.find({ order: { name: "ASC" } })).map(customGameToDetectable) : (await DetectableGames.load()).games;
+    const localIds = new Set(local.map((game) => game.id));
+    return [...local.map(minimalDetectable), ...remote.filter((game) => !localIds.has(game.id))];
+}
 
 export function compactExecutables(games: DetectableGame[], platform: ExecutablePlatform) {
     const oses = EXECUTABLE_OSES[platform];
@@ -226,7 +293,7 @@ export const DetectableGames = {
             themes: game.themes ?? [],
             genres: [],
             platforms,
-            platform_availability: [],
+            platform_availability: gamePlatformAvailability(game),
             websites: [],
             companies: [],
             linked_applications: [],

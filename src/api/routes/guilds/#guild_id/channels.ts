@@ -94,7 +94,11 @@ router.post(
         }
 
         if (body.permission_overwrites) assertOverwriteChanges(req.permission!, [], body.permission_overwrites, false);
-        const { available_tags, default_reaction_emoji, ...fields } = body;
+        const { available_tags, default_reaction_emoji, application_id, ...fields } = body;
+        if (body.type === ChannelType.GUILD_APP) {
+            const { assertAppChannelActivity } = await import("@spacebar/api/activities/appChannels.js");
+            await assertAppChannelActivity(guild_id, application_id);
+        }
         if (available_tags && available_tags.length > 20)
             throw FieldErrors({
                 available_tags: { code: "BASE_TYPE_MAX_LENGTH", message: "Must be 20 or fewer in length." },
@@ -102,6 +106,7 @@ router.post(
         const channel = await Channel.createChannel(
             {
                 ...fields,
+                ...(body.type === ChannelType.GUILD_APP && { application_id }),
                 ...(default_reaction_emoji !== undefined && { default_reaction_emoji: normalizeDefaultReaction(default_reaction_emoji) }),
                 type: body.type ?? ChannelType.GUILD_TEXT,
                 guild_id,

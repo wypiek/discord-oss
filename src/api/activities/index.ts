@@ -10,6 +10,7 @@ import {
     ApplicationTesterState,
     Channel,
     EmbeddedActivity,
+    Member,
     Session,
     VoiceState,
 } from "@spacebar/database";
@@ -25,8 +26,8 @@ export * from "./common";
 export const APPLICATION_EMBEDDED = 1 << 17;
 export const APPLICATION_EMBEDDED_RELEASED = 1 << 1;
 const EMBEDDED_FLAGS = APPLICATION_EMBEDDED_RELEASED | APPLICATION_EMBEDDED | (1 << 20);
-const LAUNCHABLE_CHANNELS = [ChannelType.GUILD_VOICE, ChannelType.GUILD_STAGE_VOICE, ChannelType.DM, ChannelType.GROUP_DM, ChannelType.GUILD_SPACE];
-const VOICELESS_CHANNELS = [ChannelType.GUILD_SPACE];
+const LAUNCHABLE_CHANNELS = [ChannelType.GUILD_VOICE, ChannelType.GUILD_STAGE_VOICE, ChannelType.DM, ChannelType.GROUP_DM, ChannelType.GUILD_SPACE, ChannelType.GUILD_APP];
+const VOICELESS_CHANNELS = [ChannelType.GUILD_SPACE, ChannelType.GUILD_APP];
 const GATEWAY_SESSION_ID = /^[\w-]{8,128}$/;
 
 export const BUILTIN_ACTIVITIES: Record<string, BuiltinActivity> = { [whiteboard.key]: whiteboard };
@@ -157,6 +158,13 @@ export async function launchActivity(opts: { userId: string; applicationId: stri
     const permission = await getPermission(opts.userId, channel.guild_id ?? undefined, channel);
     permission.hasThrow("VIEW_CHANNEL");
     if (channel.guild_id) permission.hasThrow("USE_EMBEDDED_ACTIVITIES");
+    if (
+        channel.type === ChannelType.GUILD_APP &&
+        (channel.application_id !== opts.applicationId ||
+            !channel.guild_id ||
+            !(await Member.exists({ where: { guild_id: channel.guild_id, id: opts.applicationId, user: { bot: true } } })))
+    )
+        throw DiscordApiErrors.UNKNOWN_APPLICATION;
 
     const released = activity.on_shelf || activity.application.flags & APPLICATION_EMBEDDED_RELEASED;
     if (

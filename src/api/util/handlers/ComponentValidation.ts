@@ -1,6 +1,12 @@
 type Component = Record<string, any>;
 type ValidationError = { code: string; message: string };
 export const COMPONENTS_V2 = 32768;
+export const OVERFLOW_MENU = 25;
+export const MENU_ACTION_ITEM = 26;
+export const MENU_ACTION_LINK = 3;
+
+const isSelect = (type: number) => [3, 5, 6, 7, 8].includes(type);
+const isAction = (node: Component) => (node.type === 2 && node.style !== 5) || (node.type === MENU_ACTION_ITEM && node.style !== MENU_ACTION_LINK);
 
 export function componentMessageErrors(
     message: {
@@ -69,7 +75,7 @@ export function messageComponentErrors(components: unknown, flags: number) {
                 ids.add(node.id);
             }
         }
-        if ([2, 3, 5, 6, 7, 8].includes(node.type) && !(node.type === 2 && node.style === 5)) {
+        if (isAction(node) || isSelect(node.type)) {
             text(node.custom_id, 1, 100, `${field}.custom_id`);
             if (customs.has(node.custom_id)) fail(`${field}.custom_id`, "Custom IDs must be unique within a message.");
             customs.add(node.custom_id);
@@ -96,7 +102,7 @@ export function messageComponentErrors(components: unknown, flags: number) {
             if (node.sku_id !== undefined) fail(`${field}.sku_id`, "Purchase buttons are unavailable on this instance.");
             if (node.label !== undefined) text(node.label, 1, 80, `${field}.label`);
             if (!node.label && !node.emoji) fail(field, "Buttons require a label or emoji.");
-        } else if ([3, 5, 6, 7, 8].includes(node.type)) {
+        } else if (isSelect(node.type)) {
             const min = node.min_values ?? 1;
             const max = node.max_values ?? 1;
             if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < 1 || max > 25 || min > max)
@@ -119,7 +125,31 @@ export function messageComponentErrors(components: unknown, flags: number) {
             }
         } else if (node.type === 9) {
             children(1, 3, [10]);
-            visit(node.accessory, `${field}.accessory`, [2, 11]);
+            visit(node.accessory, `${field}.accessory`, [2, 11, OVERFLOW_MENU]);
+        } else if (node.type === OVERFLOW_MENU) {
+            if (!Array.isArray(node.groups) || node.groups.length < 1 || node.groups.length > 40) {
+                fail(`${field}.groups`, "An overflow menu requires between 1 and 40 groups.");
+                return;
+            }
+            node.groups.forEach((group: Component, index: number) => {
+                const groupField = `${field}.groups[${index}]`;
+                if (!Array.isArray(group?.components) || group.components.length < 1 || group.components.length > 40) {
+                    fail(`${groupField}.components`, "A group requires between 1 and 40 actions.");
+                    return;
+                }
+                if (group.label !== undefined) text(group.label, 1, 100, `${groupField}.label`);
+                group.components.forEach((item: Component, itemIndex: number) => visit(item, `${groupField}.components[${itemIndex}]`, [MENU_ACTION_ITEM]));
+            });
+        } else if (node.type === MENU_ACTION_ITEM) {
+            if (![1, 2, MENU_ACTION_LINK].includes(node.style)) fail(`${field}.style`, "Menu action style must be between 1 and 3.");
+            text(node.label, 1, 100, `${field}.label`);
+            if (node.description !== undefined) text(node.description, 0, 100, `${field}.description`);
+            if (node.style === MENU_ACTION_LINK) {
+                text(node.url, 1, 512, `${field}.url`);
+                if (typeof node.url === "string" && (!URL.canParse(node.url) || !["http:", "https:"].includes(new URL(node.url).protocol)))
+                    fail(`${field}.url`, "Link actions require an HTTP or HTTPS URL.");
+                if (node.custom_id !== undefined) fail(`${field}.custom_id`, "Link actions cannot have a custom ID.");
+            } else if (node.url !== undefined) fail(`${field}.url`, "Interactive actions cannot have a URL.");
         } else if (node.type === 10) text(node.content, 1, 4000, `${field}.content`);
         else if (node.type === 11) {
             media(node.media, `${field}.media`);
@@ -144,11 +174,16 @@ export function messageComponentErrors(components: unknown, flags: number) {
 }
 
 export function findMessageComponent(components: unknown, customId: unknown, type: unknown): Component | undefined {
-    if (!Array.isArray(components)) return;
+    if (!Array.isArray(components) || typeof customId !== "string" || !customId) return;
     for (const node of components) {
         if (!node || typeof node !== "object") continue;
-        if (node.custom_id === customId && node.type === type && !node.disabled && [2, 3, 5, 6, 7, 8].includes(node.type)) return node;
-        const found = findMessageComponent([...(node.components ?? []), ...(node.accessory ? [node.accessory] : [])], customId, type);
+        if (node.disabled) continue;
+        if (node.custom_id === customId && node.type === type && (isAction(node) || isSelect(node.type))) return node;
+        const found = findMessageComponent(
+            [...(node.components ?? []), ...(node.accessory ? [node.accessory] : []), ...(node.type === OVERFLOW_MENU ? (node.groups ?? []) : [])],
+            customId,
+            type,
+        );
         if (found) return found;
     }
 }

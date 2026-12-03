@@ -115,6 +115,7 @@ export async function sendScheduledMessage(scheduled: ScheduledMessage) {
                 channel,
                 user_id: user.id,
                 content: scheduled.payload.content,
+                attachmentCount: scheduled.payload.attachments?.length ?? 0,
                 permission,
             });
         const message_id = scheduled.message_id ? String(scheduled.message_id) : Snowflake.generate();

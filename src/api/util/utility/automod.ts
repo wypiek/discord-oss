@@ -3,6 +3,7 @@ import { ApiError, Config, emitEvent, ErrorList, FieldError, Permissions, Snowfl
 import {
     AuditLogEvents,
     AutomodAction,
+    AutomodApplicationRule,
     AutomodCommonlyFlaggedWordsRule,
     AutomodCustomWordsRule,
     AutomodKeywordPresetType,
@@ -18,6 +19,7 @@ import { In } from "typeorm";
 import { emitMemberUpdate, mentionRaidActive, postGuildSystemMessage, recordGuildJoin, recordMentionSpam } from "./safety";
 import { spamDetector } from "./spamGuard";
 import { matchRegexPatternsWithTimeout } from "./automodRegex";
+import { applicationBlocksMessage, moderationApplication } from "./automodApplication";
 
 export const AUTOMOD_QUARANTINE_FLAGS = 128 | 256 | 1024;
 const QUARANTINED_NAME = 128;
@@ -48,6 +50,11 @@ const TRIGGERS: Partial<Record<AutomodRuleTriggerType, { event: AutomodRuleEvent
         event: AutomodRuleEventType.GUILD_MEMBER_EVENT,
         max: 1,
         actions: [AutomodRuleActionType.QUARANTINE_USER, AutomodRuleActionType.SEND_ALERT_MESSAGE],
+    },
+    [AutomodRuleTriggerType.APPLICATION]: {
+        event: AutomodRuleEventType.MESSAGE_SEND,
+        max: 1,
+        actions: [],
     },
 };
 
@@ -167,6 +174,7 @@ function looksLikeSpam(content: string, opts: { guild_id: string; user_id: strin
 }
 
 interface AutomodMatch {
+    actions?: AutomodAction[];
     rule: AutomodRule;
     keyword: string | null;
     content: string | null;
@@ -177,6 +185,8 @@ interface MessageContext {
     channel: Channel;
     user_id: string;
     content?: string | null;
+    attachmentCount?: number;
+    applicationOnly?: boolean;
     permission?: Permissions;
     message_id?: string;
     title?: boolean;
@@ -187,7 +197,6 @@ const exempt = (rule: AutomodRule, channels: string[], roles: string[]) =>
 
 export async function checkAutomod(opts: MessageContext) {
     const content = opts.content ?? "";
-    if (!content) return;
     if (opts.permission?.has("ADMINISTRATOR") || opts.permission?.has("MANAGE_GUILD")) return;
 
     const rules = await AutomodRule.find({
@@ -198,6 +207,7 @@ export async function checkAutomod(opts: MessageContext) {
         },
         order: { position: "ASC" },
     });
+    if ((!content || opts.applicationOnly) && !rules.some((rule) => rule.trigger_type === AutomodRuleTriggerType.APPLICATION)) return;
     const cached = opts.permission?.cache;
     const member =
         cached?.user_id === opts.user_id && cached.member?.id === opts.user_id && cached.member.guild_id === opts.guild_id && cached.member.roles
@@ -208,6 +218,7 @@ export async function checkAutomod(opts: MessageContext) {
               });
 
     if (
+        !opts.applicationOnly &&
         mentionRaidActive(opts.guild_id) &&
         member &&
         Date.now() - new Date(member.joined_at).getTime() < 60 * 60 * 1000 &&
@@ -228,7 +239,17 @@ export async function checkAutomod(opts: MessageContext) {
     const matches: AutomodMatch[] = [];
     for (const rule of rules) {
         if (exempt(rule, channels, roles)) continue;
-        if (rule.trigger_type === AutomodRuleTriggerType.KEYWORD) {
+        if (rule.trigger_type === AutomodRuleTriggerType.APPLICATION) {
+            const { application_id } = (rule.trigger_metadata ?? {}) as Partial<AutomodApplicationRule>;
+            if (
+                !opts.title &&
+                application_id &&
+                (await applicationBlocksMessage(opts.guild_id, application_id, rule.id, opts.channel, opts.user_id, content, opts.attachmentCount ?? 0))
+            )
+                matches.push({ rule, keyword: null, content: null, actions: [{ type: AutomodRuleActionType.BLOCK_MESSAGE, metadata: {} }] });
+        } else if (!content || opts.applicationOnly) {
+            continue;
+        } else if (rule.trigger_type === AutomodRuleTriggerType.KEYWORD) {
             const metadata = (rule.trigger_metadata ?? {}) as AutomodCustomWordsRule;
             const found = await matchKeywords(content, metadata.keyword_filter ?? [], metadata.regex_patterns ?? [], metadata.allow_list ?? []);
             if (found) matches.push({ rule, ...found });
@@ -254,7 +275,7 @@ export async function checkAutomod(opts: MessageContext) {
     }
     if (!matches.length) return;
 
-    const blocking = matches.find((match) => (match.rule.actions as AutomodAction[]).some((action) => action.type === AutomodRuleActionType.BLOCK_MESSAGE));
+    const blocking = matches.find((match) => (match.actions ?? match.rule.actions).some((action) => action.type === AutomodRuleActionType.BLOCK_MESSAGE));
     const customMessage = blocking
         ? (blocking.rule.actions as AutomodAction[]).find((action) => action.type === AutomodRuleActionType.BLOCK_MESSAGE && action.metadata?.custom_message)?.metadata
         : undefined;
@@ -273,7 +294,7 @@ export async function checkAutomod(opts: MessageContext) {
 }
 
 async function executeActions(match: AutomodMatch, opts: MessageContext & { content: string }, blocked: boolean, member: Member | null) {
-    const actions = match.rule.actions as AutomodAction[];
+    const actions = match.actions ?? (match.rule.actions as AutomodAction[]);
     const timeout = actions.find((action) => action.type === AutomodRuleActionType.TIMEOUT_USER)?.metadata as { duration_seconds?: number } | undefined;
     const decision_id = Snowflake.generate();
     const auditOptions = {
@@ -568,10 +589,16 @@ export async function validateAutomodRule(guild_id: string, body: RuleBody, exis
             mention_total_limit: limit,
             mention_raid_protection_enabled: !!(metadataIn as Record<string, unknown>).mention_raid_protection_enabled,
         };
+    } else if (trigger_type === AutomodRuleTriggerType.APPLICATION) {
+        const application_id = (metadataIn as Partial<AutomodApplicationRule>).application_id;
+        if (!(existing && body.trigger_metadata === undefined && body.enabled !== true) && !(await moderationApplication(guild_id, application_id)))
+            fail(["trigger_metadata", "application_id"], "BASE_TYPE_CHOICES", "Choose an installed bot with an interactions endpoint and enable third-party requests.");
+        trigger_metadata = { application_id };
     }
 
     const actionsIn = body.actions ?? (existing?.actions as RuleBody["actions"]) ?? [];
-    if (!Array.isArray(actionsIn) || !actionsIn.length) fail(["actions"], "BASE_TYPE_MIN_LENGTH", "Must be 1 or more in length.");
+    if (!Array.isArray(actionsIn) || (!actionsIn.length && trigger_type !== AutomodRuleTriggerType.APPLICATION))
+        fail(["actions"], "BASE_TYPE_MIN_LENGTH", "Must be 1 or more in length.");
     const actions: AutomodAction[] = [];
     const alertChannels = (Array.isArray(actionsIn) ? actionsIn : [])
         .filter((action) => action?.type === AutomodRuleActionType.SEND_ALERT_MESSAGE)
