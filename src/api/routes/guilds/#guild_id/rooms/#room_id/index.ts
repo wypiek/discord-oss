@@ -2,7 +2,7 @@ import { route } from "@spacebar/api/middlewares";
 import { Channel, Member, Relationship, VoiceState } from "@spacebar/database";
 import { GuildRooms } from "@spacebar/database/voice/GuildRooms";
 import { ChannelType } from "@spacebar/schemas";
-import { DiscordApiErrors, emitEvent, FieldErrors, getPermission, Snowflake } from "@spacebar/util";
+import { ChannelFlags, DiscordApiErrors, emitEvent, FieldErrors, getPermission, Snowflake } from "@spacebar/util";
 import { Request, Router } from "express";
 import { HTTPError } from "lambert-server";
 
@@ -16,7 +16,7 @@ async function roomAccess(req: Request) {
         Channel.findOneBy({ id: roomId, guild_id: guildId, type: ChannelType.GUILD_VOICE }),
         Member.exists({ where: { guild_id: guildId, id: req.user_id } }),
     ]);
-    if (!channel || !membership) throw DiscordApiErrors.UNKNOWN_CHANNEL;
+    if (!channel || !membership || new ChannelFlags(channel.flags).has("LIVING_ROOM_DISABLED")) throw DiscordApiErrors.UNKNOWN_CHANNEL;
     const permissions = await getPermission(req.user_id, guildId, channel);
     permissions.hasThrow("VIEW_CHANNEL");
     permissions.hasThrow("CONNECT");

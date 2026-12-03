@@ -1,3 +1,21 @@
+.fosscord-room-setting {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.25rem 1rem;
+}
+
+.fosscord-room-setting label {
+    font-weight: 600;
+}
+
+.fosscord-room-setting p {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}
+
 .fosscord-room-tools {
     position: absolute;
     z-index: 3;
