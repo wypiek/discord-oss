@@ -18,14 +18,34 @@
     align-items: center;
     gap: 0.4rem;
 }
-.fosscord-badge-comparison img {
+.fosscord-badge-comparison-value img {
     width: 1.4rem;
     height: 1.4rem;
     object-fit: contain;
 }
-.fosscord-badge-comparison small {
+.fosscord-badge-comparison-value small {
     display: block;
 }
-.fosscord-badge-comparison :is(small, .fosscord-badge-comparison-muted) {
+.fosscord-badge-comparison-value small,
+.fosscord-badge-comparison-muted {
     color: var(--text-subtle);
+}
+.fosscord-badge-comparison-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0 0 0.75rem;
+}
+.fosscord-badge-comparison-pair > div {
+    padding: 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    overflow-wrap: anywhere;
+}
+.fosscord-badge-comparison-pair dt {
+    margin-bottom: 0.25rem;
+    color: var(--text-subtle);
+}
+.fosscord-badge-comparison-pair dd {
+    margin: 0;
 }

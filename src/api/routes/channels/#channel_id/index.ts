@@ -340,7 +340,10 @@ router.patch(
             const { assertAppChannelActivity } = await import("@spacebar/api/activities/appChannels.js");
             await assertAppChannelActivity(channel.guild_id, payload.application_id);
         } else delete payload.application_id;
-        if (payload.flags !== undefined) payload.flags = ChannelFlags.settable(channel.flags, payload.flags, ChannelFlags.USER_SETTABLE);
+        if (payload.flags !== undefined) {
+            const allowedFlags = ChannelFlags.USER_SETTABLE | (channel.type === ChannelType.GUILD_VOICE ? Number(ChannelFlags.FLAGS.LIVING_ROOM_DISABLED) : 0);
+            payload.flags = ChannelFlags.settable(channel.flags, payload.flags, allowedFlags);
+        }
         if (payload.parent_id && payload.parent_id !== channel.parent_id) {
             if (!channel.guild_id || channel.type === ChannelType.GUILD_CATEGORY) throw DiscordApiErrors.CANNOT_EXECUTE_ON_THIS_CHANNEL_TYPE;
             const parent = await Channel.findOne({ where: { id: payload.parent_id, guild_id: channel.guild_id }, select: { id: true, type: true } });

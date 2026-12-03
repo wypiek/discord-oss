@@ -1,10 +1,11 @@
 import type { RenderModalProps } from "@vencord/discord-types";
-import { findStoreLazy } from "@webpack";
+import { findByCodeLazy, findStoreLazy } from "@webpack";
 import { ChannelStore, MediaEngineStore, Modal, openModal, RestAPI, SelectedChannelStore, UserStore, useEffect, useRef, useState, useStateFromStores } from "@webpack/common";
 import { updateRoomAudio } from "./spatialAudio";
 import type { RoomUsers } from "./spatialAudio";
 
 const GuildRoomStore = findStoreLazy("GuildRoomStore") as unknown as { getRoomUsers(id: string): RoomUsers };
+const fetchRoom = findByCodeLazy("GUILD_ROOM_FETCH_SUCCESS", "rejectWithError") as (guildId: string, channelId: string) => Promise<void>;
 const emptyUsers: RoomUsers = new Map();
 
 type PropState = { count: number; at: number };
@@ -155,6 +156,7 @@ export function RoomTools({ channelId }: { channelId: string }) {
     }, [connected, state?.props.duck.at]);
     useEffect(() => {
         if (!connected || !guildId) return;
+        void fetchRoom(guildId, channelId);
         let closed = false;
         const refresh = () =>
             void getInteractions(path).then(
@@ -169,7 +171,7 @@ export function RoomTools({ channelId }: { channelId: string }) {
             closed = true;
             clearInterval(timer);
         };
-    }, [path, connected, guildId]);
+    }, [path, connected, guildId, channelId]);
 
     async function interact(action: "duck" | "water") {
         if (working) return;

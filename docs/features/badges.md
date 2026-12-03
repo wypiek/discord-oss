@@ -61,10 +61,12 @@ Custom badges on the Badges page have their own rarity, which applies to everyon
 
 The classic Nitro tenure icon names (`premium_tenure_6_month_v2` and so on, and the Starter icon) redirect to the current Nitro badge art for the same level, so profiles show the coloured Nitro logo rather than the old gems. Apart from The Void, all artwork comes from Discord's CDN through the instance's `/content-assets/<file>` and `/badge-icons/<hash>.png` routes, which download each file once, store it and serve it with a sandboxing Content-Security-Policy. The list of levels, texts and artwork lives in `src/util/util/BadgeCatalog.ts`, generated from a capture of Discord's own badge directory. The Void's levels and texts live in `src/util/util/VoidBadge.ts`.
 
+The web client tries the alternate badge artwork when a profile or badge directory thumbnail fails to load. Badge comparisons can also use either artwork format.
+
 ## Profile badges
 
 The profile's `badges` list uses Discord's badge ids (`staff`, `partner`, `account_age`, `premium_tenure_6_month_v2` and so on, plus `the_void`, which the client maps to the directory entry of the same id), so the client links each profile badge to its directory entry. Badge order and hidden badges from Customize Your Badges are stored under the directory's ids. Settings saved before this change, under the badge row ids, are translated when read.
 
 ## Compare badges
 
-Open a friend's profile menu and choose Compare badges. The comparison shows visible unlocked badges and current levels. It uses the same visibility rules as the badge directory.
+Click a badge on a friend's profile to see both current levels in the badge details. An unearned badge says “Not unlocked”. Your hidden badges are marked “Hidden” in your column. Choose **Compare badges** in the profile menu to see all visible unlocked badges side by side.
