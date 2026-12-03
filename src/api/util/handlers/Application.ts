@@ -25,7 +25,7 @@ export async function postSignedInteraction(
     payload: unknown,
     signatureOverride?: string,
     applicationId?: string,
-    { signal, timeoutMs = 3000 }: { signal?: AbortSignal; timeoutMs?: number } = {},
+    { signal, timeoutMs = 3000, maxBytes = 5 * 1024 * 1024 }: { signal?: AbortSignal; timeoutMs?: number; maxBytes?: number } = {},
 ) {
     const endpoint = new URL(url);
     if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password) throw new Error("Interactions endpoint must use HTTPS without credentials");
@@ -49,7 +49,7 @@ export async function postSignedInteraction(
                 signal,
             },
             0,
-            { maxBytes: 5 * 1024 * 1024, timeoutMs },
+            { maxBytes, timeoutMs },
         );
     });
 }

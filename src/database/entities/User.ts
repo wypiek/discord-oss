@@ -175,6 +175,9 @@ export class User extends BaseClass {
     @Column({ type: "timestamptz", nullable: true, select: false })
     suspended_until?: Date | null;
 
+    @Column({ type: "timestamptz", nullable: true, select: false })
+    age_restricted_until?: Date | null;
+
     @Column({ type: "text", nullable: true, select: false })
     join_reason?: string | null;
 

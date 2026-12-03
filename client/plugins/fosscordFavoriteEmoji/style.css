@@ -1,0 +1,15 @@
+[data-fosscord-favorite] {
+    cursor: grab;
+}
+[data-fosscord-favorite] img {
+    -webkit-user-drag: none;
+}
+[data-fosscord-emoji-drag] {
+    cursor: grabbing;
+    opacity: 0.6;
+}
+[data-fosscord-emoji-drop] {
+    outline: 2px solid var(--interactive-text-active);
+    outline-offset: -2px;
+    border-radius: 0.3rem;
+}

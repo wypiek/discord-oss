@@ -33,7 +33,7 @@ import { deliverOverHttp, INTERACTION_RESPONSE_WINDOW_MS } from "@spacebar/api/u
 import { convertCloudAttachmentToAttachment } from "@spacebar/api/util";
 import { canUseCommand } from "@spacebar/api/util/handlers/ApplicationCommands";
 
-import { findMessageComponent } from "@spacebar/api/util/handlers/ComponentValidation";
+import { findMessageComponent, MENU_ACTION_ITEM } from "@spacebar/api/util/handlers/ComponentValidation";
 import { interactionRequestErrors } from "@spacebar/api/util/handlers/FieldCaps";
 
 const router = Router({ mergeParams: true });
@@ -225,7 +225,9 @@ router.post("/", route({}), async (req: Request, res: Response) => {
                         message: "The component is missing, disabled or has a different type.",
                     },
                 });
-            if (componentType !== 2) {
+            if (componentType === MENU_ACTION_ITEM && values !== undefined)
+                throw FieldErrors({ data: { code: "COMPONENT_INVALID_VALUES", message: "Menu actions do not accept select values." } });
+            if (componentType !== 2 && componentType !== MENU_ACTION_ITEM) {
                 const submitted = values ?? [];
                 if (new Set(submitted).size !== submitted.length || submitted.length < (definition.min_values ?? 1) || submitted.length > (definition.max_values ?? 1))
                     throw FieldErrors({

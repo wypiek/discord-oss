@@ -64,3 +64,7 @@ The classic Nitro tenure icon names (`premium_tenure_6_month_v2` and so on, and 
 ## Profile badges
 
 The profile's `badges` list uses Discord's badge ids (`staff`, `partner`, `account_age`, `premium_tenure_6_month_v2` and so on, plus `the_void`, which the client maps to the directory entry of the same id), so the client links each profile badge to its directory entry. Badge order and hidden badges from Customize Your Badges are stored under the directory's ids. Settings saved before this change, under the badge row ids, are translated when read.
+
+## Compare badges
+
+Open a friend's profile menu and choose Compare badges. The comparison shows visible unlocked badges and current levels. It uses the same visibility rules as the badge directory.

@@ -89,6 +89,7 @@ export const checkToken = (
                         "deleted",
                         "account_standing",
                         "suspended_until",
+                        "age_restricted_until",
                         "join_status",
                         "rights",
                         "data",
@@ -210,8 +211,11 @@ export const checkToken = (
         });
     });
 
-export const isSignInBlocked = (user: Pick<User, "disabled" | "account_standing" | "suspended_until" | "join_status">) =>
+export const isAgeRestricted = (user: Pick<User, "age_restricted_until">) => !!user.age_restricted_until && new Date(user.age_restricted_until).getTime() > Date.now();
+
+export const isSignInBlocked = (user: Pick<User, "disabled" | "account_standing" | "suspended_until" | "join_status" | "age_restricted_until">) =>
     !!user.disabled ||
+    isAgeRestricted(user) ||
     user.account_standing === AccountStandingState.SUSPENDED ||
     (!!user.suspended_until && new Date(user.suspended_until).getTime() > Date.now()) ||
     user.join_status === "pending" ||
@@ -235,7 +239,7 @@ export async function checkOAuth2Token(authorization: string, opts?: { ipAddress
         relations: { user: true },
     });
     const user = token?.user;
-    const standing = user && (await User.findOne({ where: { id: user.id }, select: { id: true, suspended_until: true, join_status: true } }));
+    const standing = user && (await User.findOne({ where: { id: user.id }, select: { id: true, suspended_until: true, age_restricted_until: true, join_status: true } }));
     if (!token || !user || !standing || user.deleted || isSignInBlocked({ ...standing, disabled: user.disabled, account_standing: user.account_standing }))
         throw new HTTPError("Invalid Token", 401);
     if (
@@ -283,9 +287,9 @@ const compactTokenSecret = () => {
 async function assertNotSuspended(id: string) {
     const user = await User.findOneOrFail({
         where: { id },
-        select: { id: true, account_standing: true },
+        select: { id: true, account_standing: true, age_restricted_until: true },
     });
-    if (user.account_standing === AccountStandingState.SUSPENDED) throw new HTTPError("Account suspended", 403);
+    if (isAgeRestricted(user) || user.account_standing === AccountStandingState.SUSPENDED) throw new HTTPError("Account suspended", 403);
 }
 
 export async function generateCompactToken(id: string): Promise<string> {

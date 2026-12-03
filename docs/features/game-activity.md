@@ -36,6 +36,10 @@ The server stores and forwards the activity as the client sends it: type 0, `nam
 
 To draw the icon, other clients ask for the application. `GET /applications/public?application_ids=`, `GET /applications/:id/public` and `GET /oauth2/applications/:id/rpc` answer for a game that has no application on the instance with the game's entry from the detectable list: name, `icon` from `icon_hash`, `cover_image`, aliases, executables and `type: 5`, the game application type. The icon loads from the CDN's `/app-icons/<id>/<hash>.png`, which fetches it from Discord's CDN once when `externalRequests.discordAssetFallback` is on.
 
+## Game catalogues
+
+The compact catalogues are served at `/detectables/games-v1.json` and `/detectables/non-games-v1.json`. The instance fetches the compact catalogues when `externalRequests.discordGames` is enabled. Custom games are included in the game catalogue. Search rows derive desktop, mobile and console indicators from the available executable and store metadata.
+
 ## Game profiles
 
 Clicking the game's name in an activity card opens its game profile, and so does View Game Profile in the activity card's menu. The client shows the option when `/applications/public` returns the application with `type: 5` and `GET /games?game_ids=` returns the game without the disabled flag. No experiment gates it. The profile shows:

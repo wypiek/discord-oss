@@ -21,7 +21,7 @@ function violationRoutes() {
                 delete: async ({ id }) => touched.push(["delete", id]),
             },
         },
-        "@spacebar/schemas": { AppealStatusValue: { CLASSIFICATION_INVALIDATED: 2 } },
+        "@spacebar/schemas": { AppealStatusValue: { CLASSIFICATION_INVALIDATED: 2 }, ClassificationType: { UNDERAGE: 5411 } },
         "@spacebar/api/util": { assertCanActOnUser: async () => undefined, resolveAppeal: async () => true },
         "./index": { describeStanding: async () => ({}) },
     });

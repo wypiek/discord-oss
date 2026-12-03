@@ -25,6 +25,7 @@ export enum ChannelType {
     LOBBY = 17, // a game lobby channel
     EPHEMERAL_DM = 18, // a private channel created by the social layer sdk
     GUILD_SPACE = 20,
+    GUILD_APP = 21,
     UNHANDLED = 255, // unhandled unowned pass-through channel type
 }
 
@@ -119,6 +120,7 @@ export function isTextChannel(type: ChannelType): boolean {
         case ChannelType.GUILD_PUBLIC_THREAD:
         case ChannelType.GUILD_PRIVATE_THREAD:
         case ChannelType.GUILD_TEXT:
+        case ChannelType.GUILD_APP:
             return true;
         default:
             throw new HTTPError("unimplemented", 400);

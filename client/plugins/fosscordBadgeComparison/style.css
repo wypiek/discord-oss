@@ -1,0 +1,31 @@
+.fosscord-badge-comparison {
+    border-collapse: collapse;
+    table-layout: fixed;
+    width: 100%;
+}
+.fosscord-badge-comparison :is(th, td) {
+    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.65rem 0.4rem;
+    overflow-wrap: anywhere;
+    text-align: left;
+    vertical-align: middle;
+}
+.fosscord-badge-comparison thead {
+    color: var(--text-subtle);
+}
+.fosscord-badge-comparison-value {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.fosscord-badge-comparison img {
+    width: 1.4rem;
+    height: 1.4rem;
+    object-fit: contain;
+}
+.fosscord-badge-comparison small {
+    display: block;
+}
+.fosscord-badge-comparison :is(small, .fosscord-badge-comparison-muted) {
+    color: var(--text-subtle);
+}

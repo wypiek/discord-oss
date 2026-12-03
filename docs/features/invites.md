@@ -23,6 +23,12 @@ A member's total is the instance default plus any extra invites staff gave them.
 
 Site settings shows these under Registration. Member links last at least 1 hour, and `limits.rate.routes.instanceInvite` allows 10 writes and 60 reads per user per minute by default.
 
+## Server invite cards
+
+The add-server button opens the invite form first. It accepts invite links and codes and links to public server discovery and server creation.
+
+Guild invite cards can show a seven-day activity chart and a text summary. The invite code determines which view opens first, and visitors can expand the other view. The chart counts ordinary messages and replies in text channels visible to everyone, excluding age-restricted channels and ephemeral messages. The summary uses UTC for the busiest hour and day. The invite card sits beside the signup form on wide screens and above it on narrow screens.
+
 ## Admin dashboard
 
 Instance invites, under People & servers, lists every invite with its creator, uses, expiry and state. Create invite makes a staff invite with up to 10,000 uses or 0 for no limit, an expiry of up to 365 days or none, and a note only staff see. Opening an invite shows everyone who joined with it, and revoking it can also disable those accounts or everyone below the invite in the tree.

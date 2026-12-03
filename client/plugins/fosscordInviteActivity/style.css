@@ -1,0 +1,54 @@
+.fosscord-invite-activity {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.5rem;
+    text-align: start;
+}
+.fosscord-invite-activity small,
+.fosscord-invite-axis {
+    color: var(--text-subtle);
+}
+.fosscord-invite-bars {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: 2px;
+    align-items: end;
+    height: 3.5rem;
+}
+.fosscord-invite-bars span {
+    background: var(--text-feedback-positive, var(--text-positive, #45af76));
+    border-radius: 2px 2px 0 0;
+}
+.fosscord-invite-axis {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+}
+.fosscord-invite-activity summary {
+    cursor: pointer;
+}
+.fosscord-invite-activity p {
+    margin: 0.3rem 0 0;
+}
+
+@media (min-width: 56rem) {
+    section[class*="authBox_"]:has(> [class*="centeringWrapper_"] > :first-child .fosscord-invite-card-anchor):has(> [class*="centeringWrapper_"] > form) {
+        width: min(52rem, calc(100vw - 3rem));
+        max-width: none;
+    }
+
+    [class*="centeringWrapper_"]:has(> :first-child .fosscord-invite-card-anchor):has(> form) {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        align-items: start;
+        gap: 2rem;
+    }
+
+    [class*="centeringWrapper_"]:has(> :first-child .fosscord-invite-card-anchor):has(> form) > :first-child,
+    [class*="centeringWrapper_"]:has(> :first-child .fosscord-invite-card-anchor) > form > :first-child {
+        margin-block: 0;
+    }
+}

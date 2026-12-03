@@ -61,6 +61,7 @@ export class AuditLog extends BaseClass {
     reason?: string;
 
     static readonly channelKeys = [
+        "application_id",
         "name",
         "type",
         "topic",

@@ -21,7 +21,7 @@ const PERMANENT = PERMANENT_VIOLATION_EXPIRY;
 export async function describeStanding(user_id: string) {
     const user = await User.findOneOrFail({
         where: { id: user_id },
-        select: { id: true, disabled: true, account_standing: true, suspended_until: true },
+        select: { id: true, disabled: true, account_standing: true, age_restricted_until: true, suspended_until: true },
     });
     const violations = await getUserViolations(user_id);
     const issuers = await User.find({

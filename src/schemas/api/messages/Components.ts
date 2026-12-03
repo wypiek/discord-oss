@@ -11,7 +11,30 @@ export interface SectionComponent extends MessageComponent {
      * @maxItems 3
      */
     components: TextDisplayComponent[];
-    accessory: ThumbnailComponent | ButtonComponent;
+    accessory: ThumbnailComponent | ButtonComponent | OverflowMenuComponent;
+}
+
+export interface OverflowMenuComponent extends MessageComponent {
+    type: MessageComponentType.OverflowMenu;
+    groups: { label?: string; components: MenuActionItemComponent[] }[];
+    disabled?: boolean;
+}
+
+export enum MenuActionItemStyle {
+    Default = 1,
+    Danger = 2,
+    Link = 3,
+}
+
+export interface MenuActionItemComponent extends MessageComponent {
+    type: MessageComponentType.MenuActionItem;
+    style: MenuActionItemStyle;
+    label: string;
+    description?: string;
+    emoji?: PartialEmoji;
+    custom_id?: string;
+    url?: string;
+    disabled?: boolean;
 }
 
 export interface ThumbnailComponent extends MessageComponent {
@@ -268,6 +291,8 @@ export enum MessageComponentType {
     RadioGroup = 21,
     CheckboxGroup = 22,
     Checkbox = 23,
+    OverflowMenu = 25,
+    MenuActionItem = 26,
 }
 
 export const v1CompTypes = new Set([MessageComponentType.ActionRow]);

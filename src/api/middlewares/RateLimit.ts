@@ -322,7 +322,12 @@ export async function initRateLimits(app: Router) {
     app.use(["/applications", "/teams", "/oauth2/applications"], rateLimit({ onlyWrites: true, ...routes.application }));
     app.use("/interactions", rateLimit({ onlyWrites: true, ...routes.interaction }));
     app.use(["/oauth2/authorize", "/oauth2/token", "/oauth2/tokens"], rateLimit({ onlyWrites: true, ...routes.oauth2 }));
-    app.use(["/reporting", "/safety-hub", "/attachments/report-false-positive", "/attachments/sender-report-false-positive"], rateLimit({ onlyWrites: true, ...routes.report }));
+    const safetyHubWrites = rateLimit({ onlyWrites: true, ...routes.report });
+    app.use(["/reporting", "/safety-hub", "/attachments/report-false-positive", "/attachments/sender-report-false-positive"], (req, res, next) =>
+        req.baseUrl.toLowerCase().endsWith("/safety-hub") && /^\/suspended\/(?:check-verification\/v2|google-wallet\/(?:start|verify))\/?$/i.test(req.path)
+            ? next()
+            : safetyHubWrites(req, res, next),
+    );
     app.use("/read-states", rateLimit({ onlyWrites: true, ...routes.readState }));
     app.use("/stage-instances", rateLimit({ onlyWrites: true, ...routes.channel }));
     app.use("/streams", rateLimit({ onlyWrites: true, ...routes.stream }));
@@ -359,6 +364,15 @@ export const anonymousRouteLimits: RouteLimit[] = [
     { paths: ["/gateway", "/download", "/updates", "/incidents", "/scheduled-maintenances", "/status", "/policies"], count: 30, window: 30 },
     { paths: ["/connections"], method: "get", count: 30, window: 30 },
     { paths: ["/games/detectable/executables"], method: "get", bucket: "games/detectable/executables", onlyIp: true, count: 10, window: 60 },
+    { paths: ["/safety-hub/suspended/check-verification/v2"], method: "post", bucket: "age-appeal-status", onlyIp: true, count: 12, window: 60 },
+    {
+        paths: ["/safety-hub/suspended/google-wallet/start", "/safety-hub/suspended/google-wallet/verify"],
+        method: "post",
+        bucket: "age-wallet",
+        onlyIp: true,
+        count: 12,
+        window: 300,
+    },
 ];
 
 export const topLevelRouteLimits: RouteLimit[] = [

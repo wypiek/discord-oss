@@ -98,12 +98,13 @@ router.post(
                 permission: req.permission,
                 title: true,
             });
-            if (body.message?.content)
+            if (body.message)
                 await checkAutomod({
                     guild_id: channel.guild_id,
                     channel,
                     user_id: req.user_id,
                     content: body.message.content,
+                    attachmentCount: body.message.attachments?.length ?? 0,
                     permission: req.permission,
                 });
         }

@@ -336,7 +336,10 @@ router.patch(
         if (payload.permission_overwrites) assertOverwriteChanges(req.permission!, channel.permission_overwrites, payload.permission_overwrites, true);
         for (const key of THREAD_FIELDS) delete payload[key];
         delete payload.applied_tags;
-        delete payload.application_id;
+        if (channel.type === ChannelType.GUILD_APP && channel.guild_id && payload.application_id !== undefined) {
+            const { assertAppChannelActivity } = await import("@spacebar/api/activities/appChannels.js");
+            await assertAppChannelActivity(channel.guild_id, payload.application_id);
+        } else delete payload.application_id;
         if (payload.flags !== undefined) payload.flags = ChannelFlags.settable(channel.flags, payload.flags, ChannelFlags.USER_SETTABLE);
         if (payload.parent_id && payload.parent_id !== channel.parent_id) {
             if (!channel.guild_id || channel.type === ChannelType.GUILD_CATEGORY) throw DiscordApiErrors.CANNOT_EXECUTE_ON_THIS_CHANNEL_TYPE;

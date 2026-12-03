@@ -62,6 +62,9 @@ export class Channel extends BaseClass {
     @Column({ type: "int8", nullable: true })
     last_message_id?: string;
 
+    @Column({ type: "int8", nullable: true })
+    application_id?: string | null;
+
     @Column({ nullable: true })
     @Index("IDX_channels_guild_id")
     guild_id?: string;
@@ -277,6 +280,7 @@ export class Channel extends BaseClass {
 
         switch (channel.type) {
             case ChannelType.GUILD_TEXT:
+            case ChannelType.GUILD_APP:
             case ChannelType.GUILD_FORUM:
             case ChannelType.GUILD_MEDIA:
             case ChannelType.GUILD_NEWS:
@@ -744,6 +748,7 @@ export class Channel extends BaseClass {
     toJSON(): PublicChannel {
         return {
             ...this,
+            application_id: this.type === ChannelType.GUILD_APP ? (this.application_id ?? undefined) : undefined,
             last_pin_timestamp: this.last_pin_timestamp?.toISOString(),
             guild_id: this.guild_id ?? undefined,
             recipients: undefined, //this.recipients?.map(x=>x.user.toPublicUser()), // TODO: fix me

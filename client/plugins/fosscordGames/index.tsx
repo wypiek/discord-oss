@@ -123,8 +123,9 @@ function onUpdate(update: GamesUpdate): void {
 }
 
 const nativeAdapter = {
-    setObservedGamesCallback(_games: unknown, _v2: unknown, callback: ObservedGamesCallback) {
-        observedCallback = callback;
+    setObservedGamesCallback(_games: unknown, callback: unknown, legacyCallback: unknown) {
+        const observer = typeof callback === "function" ? callback : legacyCallback;
+        observedCallback = typeof observer === "function" ? (observer as ObservedGamesCallback) : null;
         rewatch();
     },
     setGameDetectionCallback() {},

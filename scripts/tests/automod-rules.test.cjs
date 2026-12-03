@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const ts = require("typescript");
+const { loadModule } = require("./helpers/route-harness.cjs");
 
 const { findScamLink, editDistance, extractLinks, normalizeHost, parseScamList } = require("../../src/util/util/ScamLinks.ts");
 const { SignupTracker, scoreSignup, isDisposableEmail, isDeniedEmail, usernameStem, emailDomainOf } = require("../../src/util/util/SignupSignals.ts");
@@ -27,6 +28,35 @@ let sequence = 0;
 const snowflake = (at) => String(((BigInt(at) - EPOCH) << 22n) + BigInt(sequence++ % 4096));
 const OWN = ["chat.example.org", "cdn.chat.example.org"];
 const scam = (text, options = {}) => findScamLink(text, { ownHosts: OWN, ...options });
+
+test("an app moderation rule receives attachment-only messages and edits, with exemptions applied", async () => {
+    const schema = require("../../src/schemas/api/guilds/Automod.ts");
+    const calls = [];
+    const rule = { id: "2", trigger_type: schema.AutomodRuleTriggerType.APPLICATION, trigger_metadata: { application_id: "3" }, exempt_channels: ["5"] };
+    const { checkAutomod } = loadModule("src/api/util/utility/automod.ts", {
+        "@spacebar/database": { AutomodRule: { find: async () => [rule] }, Member: { findOne: async () => null } },
+        "@spacebar/util": {},
+        "@spacebar/schemas": schema,
+        typeorm: {},
+        "./safety": { mentionRaidActive: () => false },
+        "./spamGuard": {},
+        "./automodRegex": {},
+        "./automodApplication": {
+            async applicationBlocksMessage(...check) {
+                calls.push(check);
+                return false;
+            },
+        },
+    });
+    const message = { guild_id: "1", channel: { id: "4" }, user_id: "6", attachmentCount: 1 };
+    await checkAutomod(message);
+    await checkAutomod({ ...message, content: "kept on edit", attachmentCount: 2, applicationOnly: true });
+    await checkAutomod({ ...message, channel: { id: "5" } });
+    assert.deepEqual(calls, [
+        ["1", "3", "2", message.channel, "6", "", 1],
+        ["1", "3", "2", message.channel, "6", "kept on edit", 2],
+    ]);
+});
 
 test("the new automod rules have the documented defaults", () => {
     const config = new AutomodConfiguration();

@@ -40,6 +40,7 @@ function inviteRoute({ channels, everyone = VIEW, members = [], memberView = {} 
                     isExpired: () => false,
                     isFriendInvite: () => false,
                     loadGroupRecipients: async () => undefined,
+                    loadRoles: async () => undefined,
                     toPublicJSON: () => ({ code: "abc" }),
                 }),
             },

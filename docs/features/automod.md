@@ -191,9 +191,32 @@ The server watches each server for join, DM and mention raids. A raid posts Disc
 
 An account that can't sign in because it is suspended, held or disabled gets a sign-in error that points to `<instance>/appeal`. There the person signs in, sees the restriction, the reason and when it ends, and can send one appeal of up to 1,000 characters per restriction. Accepting an appeal in the Appeals section of the Automod page lifts the restriction and marks the automod action as a false positive.
 
+### Minimum age appeals
+
+A suspended user can sign in to `/appeal` with their password and any required second factor. An active minimum age violation offers manual review. The page checks `/safety-hub/suspended/check-verification/v2` every 15 seconds for up to five checks while the appeal is pending. It shows when the violation is overturned, when another restriction still blocks sign-in, and when the violation is upheld. The route takes a short-lived appeal ticket that cannot sign in to chat. A new minimum age violation creates a dedicated age restriction. An approved appeal clears that restriction while other suspensions and account flags continue to apply.
+
+To enable Google Wallet, enroll the instance as a relying party and serve the appeal page over HTTPS. Configure these environment variables on the API process.
+
+| Variable | Value |
+| --- | --- |
+| `GOOGLE_WALLET_ORIGIN` | Exact public HTTPS origin of the appeal page |
+| `GOOGLE_WALLET_SIGNING_KEY_PATH` | Path to the verifier's ES256 private key in PEM format |
+| `GOOGLE_WALLET_CERTIFICATES_PATH` | Path to the approved verifier certificate PEM, leaf first when a chain is needed |
+| `GOOGLE_WALLET_ISSUER_ROOTS_PATH` | Path to a PEM bundle of trusted issuing authorities for the accepted digital IDs |
+| `GOOGLE_WALLET_RP_METADATA` | Base64url-encoded relying-party metadata from Google or the verifier registrar |
+
+Use a browser that supports the Digital Credentials API. The verifier asks for the instance's minimum-age claim, with date of birth as a fallback for credentials that lack that claim. It validates the signing authorities and the holder's proof against the origin, nonce and per-request encryption key. The server stores only the outcome. A request expires after five minutes and stays on the API process that issued it. Deployments with multiple API replicas need to route both verification calls to the same process. [Google Wallet verifier enrollment](https://developers.google.com/wallet/identity/verify)
+
+
 ## Server AutoMod rules
 
 The server also enforces each server's own Discord AutoMod rules on message create and edit: keyword, keyword preset, spam, mention spam and member profile rules.
+
+## App moderation rules
+
+In Server Settings > AutoMod, choose an installed bot with an HTTPS interactions endpoint to check new and edited messages. The instance must allow `externalRequests.thirdParty`. The rule respects exempt roles and channels, and the bot needs View Channel, Read Message History and Manage Messages in the channel before the server sends it any content.
+
+The server posts a signed interaction with `type: 8`, `version: 1`, `application_id`, `guild_id`, `channel_id` and `data` containing `rule_id`, `user_id`, `content` and `attachment_count`. An attachment-only post has empty `content`. Reply with `{"action":"block"}` to refuse a message, or `{"action":"ignore"}` to let it through. An unavailable app or a response that misses the 1.5-second request deadline lets the message through the app rule. The other server rules still apply.
 
 ## Encrypted messages
 

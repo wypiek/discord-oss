@@ -409,6 +409,7 @@ router.post(
                 channel,
                 user_id: req.user_id,
                 content: body.content,
+                attachmentCount: files.length + (body.attachments?.length ?? 0),
                 permission: req.permission,
                 message_id: messageId,
             });

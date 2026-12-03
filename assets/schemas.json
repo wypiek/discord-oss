@@ -1707,6 +1707,7 @@
                     18,
                     2,
                     20,
+                    21,
                     255,
                     3,
                     4,
@@ -8414,6 +8415,7 @@
                     18,
                     2,
                     20,
+                    21,
                     255,
                     3,
                     4,
@@ -8640,6 +8642,7 @@
                     18,
                     2,
                     20,
+                    21,
                     255,
                     3,
                     4,
@@ -9449,6 +9452,8 @@
                     21,
                     22,
                     23,
+                    25,
+                    26,
                     3,
                     4,
                     5,
@@ -18364,6 +18369,7 @@
             17,
             18,
             20,
+            21,
             255
         ],
         "$schema": "http://json-schema.org/draft-07/schema#"
@@ -18545,6 +18551,12 @@
             },
             "last_message_id": {
                 "type": "string"
+            },
+            "application_id": {
+                "type": [
+                    "null",
+                    "string"
+                ]
             },
             "guild_id": {
                 "type": "string"
@@ -18907,6 +18919,17 @@
                 ]
             },
             "suspended_until": {
+                "anyOf": [
+                    {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    {
+                        "type": "null"
+                    }
+                ]
+            },
+            "age_restricted_until": {
                 "anyOf": [
                     {
                         "type": "string",
@@ -23631,6 +23654,9 @@
             "accessory": {
                 "anyOf": [
                     {
+                        "$ref": "#/definitions/OverflowMenuComponent"
+                    },
+                    {
                         "$ref": "#/definitions/ThumbnailComponent"
                     },
                     {
@@ -23679,6 +23705,146 @@
     "MessageComponentType.TextDisplay": {
         "type": "number",
         "const": 10,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "OverflowMenuComponent": {
+        "type": "object",
+        "properties": {
+            "type": {
+                "$ref": "#/definitions/MessageComponentType.OverflowMenu"
+            },
+            "groups": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "label": {
+                            "type": "string"
+                        },
+                        "components": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/MenuActionItemComponent"
+                            }
+                        }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                        "components"
+                    ]
+                }
+            },
+            "disabled": {
+                "type": "boolean"
+            },
+            "id": {
+                "type": "integer"
+            }
+        },
+        "additionalProperties": false,
+        "required": [
+            "groups",
+            "type"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "MessageComponentType.OverflowMenu": {
+        "type": "number",
+        "const": 25,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "MenuActionItemComponent": {
+        "type": "object",
+        "properties": {
+            "type": {
+                "$ref": "#/definitions/MessageComponentType.MenuActionItem"
+            },
+            "style": {
+                "$ref": "#/definitions/MenuActionItemStyle"
+            },
+            "label": {
+                "type": "string"
+            },
+            "description": {
+                "type": "string"
+            },
+            "emoji": {
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "maxLength": 64,
+                                "type": "string"
+                            },
+                            "name": {
+                                "maxLength": 64,
+                                "type": "string"
+                            },
+                            "animated": {
+                                "type": "boolean"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "name"
+                        ]
+                    },
+                    {
+                        "type": "object",
+                        "properties": {
+                            "id": {
+                                "maxLength": 64,
+                                "type": "string"
+                            },
+                            "name": {
+                                "maxLength": 64,
+                                "type": "string"
+                            },
+                            "animated": {
+                                "type": "boolean"
+                            }
+                        },
+                        "additionalProperties": false,
+                        "required": [
+                            "id"
+                        ]
+                    }
+                ]
+            },
+            "custom_id": {
+                "type": "string"
+            },
+            "url": {
+                "type": "string"
+            },
+            "disabled": {
+                "type": "boolean"
+            },
+            "id": {
+                "type": "integer"
+            }
+        },
+        "additionalProperties": false,
+        "required": [
+            "label",
+            "style",
+            "type"
+        ],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "MessageComponentType.MenuActionItem": {
+        "type": "number",
+        "const": 26,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+    },
+    "MenuActionItemStyle": {
+        "type": "number",
+        "enum": [
+            1,
+            2,
+            3
+        ],
         "$schema": "http://json-schema.org/draft-07/schema#"
     },
     "ThumbnailComponent": {
@@ -24701,7 +24867,9 @@
             20,
             21,
             22,
-            23
+            23,
+            25,
+            26
         ],
         "$schema": "http://json-schema.org/draft-07/schema#"
     },

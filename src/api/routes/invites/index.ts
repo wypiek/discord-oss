@@ -131,9 +131,14 @@ router.get(
                               "VIEW_CHANNEL",
                           );
                       })()));
+        const activity =
+            guild_id && req.query.with_activity === "true"
+                ? { activity: await (await import("@spacebar/api/util/utility/inviteActivity.js")).inviteActivity(guild_id, invite.code) }
+                : {};
         res.status(200).send({
             ...invite.toPublicJSON(),
             ...(event && visible ? { guild_scheduled_event: await ScheduledEvents.serialize(event) } : {}),
+            ...activity,
         });
     },
 );

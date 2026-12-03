@@ -13,7 +13,7 @@ import {
 } from "@spacebar/api/util";
 import { route } from "@spacebar/api/middlewares";
 import { User } from "@spacebar/database";
-import { Config, FieldErrors, generateToken, isStaffAccount, loadStaffRoles } from "@spacebar/util";
+import { Config, FieldErrors, generateToken, isAgeRestricted, isStaffAccount, loadStaffRoles } from "@spacebar/util";
 import { AccountStandingState, LoginSchema } from "@spacebar/schemas";
 import { requestOrigin } from "@spacebar/util/util/OpenGraph";
 
@@ -50,6 +50,7 @@ router.post(
                 deleted: true,
                 account_standing: true,
                 suspended_until: true,
+                age_restricted_until: true,
                 join_status: true,
                 totp_secret: true,
                 mfa_enabled: true,
@@ -100,6 +101,7 @@ router.post(
         };
         if (user.join_status === "pending") refuse("ACCOUNT_PENDING_APPROVAL", `Your account is waiting for a moderator to approve it. Try again once it's approved.${appealHint}`);
         if (user.join_status === "rejected") refuse("ACCOUNT_NOT_APPROVED", "A moderator didn't approve this account.");
+        if (isAgeRestricted(user)) refuse("ACCOUNT_SUSPENDED", `This account is suspended for a minimum age violation.${appealHint}`);
         if (user.suspended_until && new Date(user.suspended_until).getTime() > Date.now())
             refuse("ACCOUNT_SUSPENDED", `This account is suspended until ${new Date(user.suspended_until).toUTCString()} for breaking the rules.${appealHint}`);
 

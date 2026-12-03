@@ -1,0 +1,33 @@
+.fosscord-overflow-trigger {
+    min-width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.4rem;
+    background: var(--background-mod-subtle);
+    color: var(--text-default);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+}
+
+.fosscord-overflow-trigger:hover {
+    background: var(--background-mod-normal);
+}
+.fosscord-overflow-trigger:disabled {
+    cursor: default;
+    opacity: 0.55;
+}
+.fosscord-overflow-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.fosscord-overflow-label img {
+    width: 1.125rem;
+    height: 1.125rem;
+    object-fit: contain;
+}
+.fosscord-overflow-label small {
+    display: block;
+    color: var(--text-subtle);
+}

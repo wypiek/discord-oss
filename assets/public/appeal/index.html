@@ -338,6 +338,10 @@
       <section class="card" id="result" role="status" hidden>
         <div class="state" id="state"><span class="dot" aria-hidden="true"></span><h2 id="state-title"></h2></div>
         <p id="reason"></p>
+        <p id="age-review" hidden></p>
+        <a id="age-login" href="/login" hidden>Log in</a>
+        <button id="age-wallet" type="button" class="secondary" aria-describedby="age-wallet-error" hidden>Verify with digital ID</button>
+        <p class="error" id="age-wallet-error" role="alert" hidden></p>
         <dl class="facts" id="facts" hidden></dl>
         <div id="sent" hidden>
           <p>Your appeal:</p>
@@ -362,6 +366,11 @@
       const $ = (id) => document.getElementById(id);
       const credentials = { login: "", password: "", appeal_ticket: "" };
       let challenge = null;
+      let ageStatus;
+      let agePoll;
+      let walletAvailable;
+      let manualReviewAvailable;
+      let walletRequest;
       const RESTRICTION_TITLES = {
         suspended: "Your account is suspended",
         held: "Your account is held for review",
@@ -390,10 +399,10 @@
         return body?.message || fallback;
       };
 
-      const send = async (button, body) => {
+      const send = async (button, body, path = "/api/v9/auth/appeal") => {
         button.setAttribute("aria-busy", "true");
         try {
-          const response = await fetch("/api/v9/auth/appeal", {
+          const response = await fetch(path, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify(body),
@@ -405,6 +414,49 @@
         } finally {
           button.removeAttribute("aria-busy");
         }
+      };
+
+      const renderAgeReview = (status) => {
+        ageStatus = status;
+        const messages = {
+          1: "Your age appeal is being reviewed.",
+          2: "Your age violation was overturned. You can log in.",
+          3: "Your age violation was overturned. Other restrictions still affect your ability to log in.",
+          4: "Your minimum age violation still applies. If this is incorrect, you can retry verification or ask for manual review when available.",
+          5: "If you believe the minimum age violation is incorrect, request an age review.",
+        };
+        $("age-review").hidden = !messages[status];
+        $("age-review").textContent = messages[status] ?? "";
+        $("age-login").hidden = status !== 2;
+        $("age-wallet").hidden = !walletAvailable || ![1, 4, 5].includes(status);
+        $("appeal-button").textContent = [4, 5].includes(status) ? "Request manual review" : "Send appeal";
+        if ([1, 2, 4, 5].includes(status)) $("appeal").hidden = !([4, 5].includes(status) && manualReviewAvailable);
+        if (status === 2) {
+          $("state").className = "state ok";
+          $("state-title").textContent = "Your minimum age appeal was resolved";
+          $("reason").textContent = "You can sign in as usual.";
+          $("facts").hidden = true;
+        }
+      };
+
+      const pollAgeReview = (remaining = 5, ticket = credentials.appeal_ticket) => {
+        clearTimeout(agePoll);
+        if (ageStatus !== 1 || remaining <= 0 || !ticket) return;
+        agePoll = setTimeout(async () => {
+          if (credentials.appeal_ticket !== ticket) return;
+          try {
+            const response = await fetch("/api/v9/safety-hub/suspended/check-verification/v2", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ token: ticket }),
+            });
+            if (response.ok) {
+              const { status } = await response.json();
+              if (credentials.appeal_ticket === ticket) renderAgeReview(status);
+            }
+          } catch {}
+          if (credentials.appeal_ticket === ticket) pollAgeReview(remaining - 1, ticket);
+        }, 15000);
       };
 
       const render = (state) => {
@@ -442,6 +494,13 @@
         result.hidden = false;
         if (wasHidden) result.classList.add("enter");
         $("appeal").hidden = !state.can_appeal;
+        walletAvailable = state.age_wallet_available && window.isSecureContext && "DigitalCredential" in window;
+        manualReviewAvailable = state.age_manual_available;
+        walletRequest = undefined;
+        $("age-wallet").textContent = "Verify with digital ID";
+        showError($("age-wallet-error"), "", []);
+        renderAgeReview(state.age_appeal_status);
+        pollAgeReview();
       };
 
       const b64url = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -532,6 +591,7 @@
         credentials.login = login.value.trim();
         credentials.password = password.value;
         credentials.appeal_ticket = "";
+        clearTimeout(agePoll);
         $("result").hidden = true;
         $("appeal").hidden = true;
         if (data?.mfa) return askForMfa(data);
@@ -544,12 +604,62 @@
         $("count").textContent = `${$("message").value.length} / 1000`;
       });
 
+      $("age-wallet").addEventListener("click", async () => {
+        const button = $("age-wallet");
+        const error = $("age-wallet-error");
+        const token = credentials.appeal_ticket;
+        const path = "/api/v9/safety-hub/suspended/google-wallet";
+        if (button.disabled || !token) return;
+        button.disabled = true;
+        showError(error, "", []);
+        try {
+          if (!walletRequest || walletRequest.token !== token || walletRequest.expires <= Date.now()) {
+            const { ok, data } = await send(button, { token }, `${path}/start`);
+            if (!ok) throw new Error(errorText(data, "Digital ID verification is unavailable."));
+            walletRequest = { token, data, expires: Date.now() + 270000 };
+            if (navigator.userActivation && !navigator.userActivation.isActive) {
+              button.textContent = "Continue with digital ID";
+              return;
+            }
+          }
+          if (credentials.appeal_ticket !== token) return;
+          const { protocol, data, challenge: walletChallenge } = walletRequest.data;
+          walletRequest = undefined;
+          button.textContent = "Verify with digital ID";
+          const credential = await navigator.credentials.get({ digital: { requests: [{ protocol, data }] } });
+          if (credential?.protocol !== protocol || credentials.appeal_ticket !== token) return;
+          const { ok, data: result } = await send(button, { token, challenge: walletChallenge, credential: credential.data }, `${path}/verify`);
+          if (!ok) throw new Error(errorText(result, "Could not verify this digital ID."));
+          if (credentials.appeal_ticket === token) {
+            renderAgeReview(result.status);
+            pollAgeReview();
+          }
+        } catch (failure) {
+          if (credentials.appeal_ticket === token && failure.name !== "AbortError" && failure.name !== "NotAllowedError")
+            showError(error, failure.message || "Could not verify this digital ID.", []);
+        } finally {
+          button.disabled = false;
+        }
+      });
+
       $("appeal").addEventListener("submit", async (event) => {
         event.preventDefault();
         const message = $("message");
         const error = $("message-error");
         if (!message.value.trim()) return showError(error, "Write a message for the moderators.", [message]);
         showError(error, "", [message]);
+        if (ageStatus === 5 || (ageStatus === 4 && manualReviewAvailable)) {
+          const { ok, data } = await send(
+            $("appeal-button"),
+            { token: credentials.appeal_ticket, user_input: message.value.trim() },
+            "/api/v9/safety-hub/suspended/request-verification/v2",
+          );
+          if (!ok) return showError(error, errorText(data, "Your age review request didn't send. Try again."), [message]);
+          manualReviewAvailable = false;
+          renderAgeReview(data.status);
+          pollAgeReview();
+          return;
+        }
         const { ok, data } = await send($("appeal-button"), { ...credentials, message: message.value.trim() });
         if (!ok) return showError(error, errorText(data, "Your appeal didn't send. Try again."), [message]);
         render(data);

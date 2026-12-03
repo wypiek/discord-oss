@@ -6,6 +6,8 @@ The test client is Discord's own web client, cached in `assets/cache` by `bun ru
 2. Static rewrites in `scripts/client.js`. They run once over the cached files, and only cover what has to be fixed before any script runs: the `https:` to `location.protocol` URL fixes, the remote auth URL and the guard that stops Discord from deleting `window.localStorage`.
 3. Plain scripts in `assets/client_patches`, injected in name order after Equicord. Only code that doesn't touch Discord's modules lives here: the e2ee loader, the Web Push subscriber described in [notifications.md](../features/notifications.md) and the email verification and QR login pages.
 
+FosscordTimestamps adds a composer button and message menu for timestamp tokens. FosscordFavoriteEmoji adds drag and keyboard reordering to the Favorites section and saves the existing favorites settings. FosscordOverflowMenu renders type 25 section accessories and uses the client's interaction sender for type 26 actions. FosscordBadgeComparison reads both badge directories through the API. FosscordStreamPreview uses the existing permission-aware stream preview hook. FosscordGuildRooms enables shared seating in voice rooms. FosscordInviteActivity renders the activity summary supplied by the invite API.
+
 ## Building
 
 `bun run build:equicord` runs `scripts/vencord.js`, which:
