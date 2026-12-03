@@ -1,8 +1,9 @@
 import type { NavContextMenuPatchCallback } from "@api/ContextMenu";
 import definePlugin from "@utils/types";
 import type { RenderModalProps } from "@vencord/discord-types";
-import { Menu, Modal, openModal, RelationshipStore, RestAPI, UserStore, useEffect, useState } from "@webpack/common";
+import { Menu, Modal, openModal, RelationshipStore, RestAPI, UserStore, useEffect, useState, useStateFromStores } from "@webpack/common";
 import { FosscordAuthor } from "../fosscordCore/shared";
+import { BadgeImage } from "../fosscordProfileBadges/BadgeImage";
 import managedStyle from "./style.css?managed";
 
 type Badge = {
@@ -13,7 +14,16 @@ type Badge = {
     info_label?: string;
     current_tier?: string;
     simple_icon_raster_url?: string;
+    simple_icon_url?: string;
     tiers?: { key: string; name: string }[];
+};
+
+type BadgeDetails = {
+    badge: Badge;
+    viewerBadge?: Badge;
+    isViewingOtherUser: boolean;
+    displayedUserId?: string;
+    targetUsername?: string;
 };
 
 async function getBadges(id: string): Promise<Badge[]> {
@@ -21,24 +31,39 @@ async function getBadges(id: string): Promise<Badge[]> {
     return (response.body.badges as Badge[]).filter((badge) => badge.owned && !badge.hidden);
 }
 
-function BadgeCell({ badge }: { badge?: Badge }) {
-    if (!badge)
-        return (
-            <td>
-                <span className="fosscord-badge-comparison-muted">—</span>
-            </td>
-        );
+function BadgeValue({ badge }: { badge?: Badge }) {
+    if (!badge) return <span className="fosscord-badge-comparison-muted">Not unlocked</span>;
     const tier = badge.tiers?.find((item) => item.key === badge.current_tier)?.name;
     return (
-        <td>
-            <span className="fosscord-badge-comparison-value">
-                {badge.simple_icon_raster_url && <img src={badge.simple_icon_raster_url} alt="" />}
-                <span>
-                    {tier ?? "Unlocked"}
-                    {badge.info_label && <small>{badge.info_label}</small>}
-                </span>
+        <span className="fosscord-badge-comparison-value">
+            <BadgeImage sources={[badge.simple_icon_raster_url, badge.simple_icon_url]} />
+            <span>
+                {tier ?? "Unlocked"}
+                {badge.info_label && <small>{badge.info_label}</small>}
             </span>
-        </td>
+        </span>
+    );
+}
+
+function BadgePair({ badge, viewerBadge, displayedUserId, targetUsername }: BadgeDetails) {
+    const isFriend = useStateFromStores([RelationshipStore], () => !!displayedUserId && RelationshipStore.isFriend(displayedUserId), [displayedUserId]);
+    if (!isFriend || !targetUsername || !badge.owned || badge.hidden) return null;
+
+    return (
+        <dl className="fosscord-badge-comparison-pair" aria-label="Badge comparison">
+            <div>
+                <dt>You</dt>
+                <dd>
+                    {viewerBadge?.hidden ? <span className="fosscord-badge-comparison-muted">Hidden</span> : <BadgeValue badge={viewerBadge?.owned ? viewerBadge : undefined} />}
+                </dd>
+            </div>
+            <div>
+                <dt>{targetUsername}</dt>
+                <dd>
+                    <BadgeValue badge={badge} />
+                </dd>
+            </div>
+        </dl>
     );
 }
 
@@ -83,8 +108,12 @@ function BadgeComparison({ modal, owner, friend, name }: { modal: RenderModalPro
                         {ids.map((id) => (
                             <tr key={id}>
                                 <th scope="row">{(theirs.get(id) ?? yours.get(id))?.name}</th>
-                                <BadgeCell badge={yours.get(id)} />
-                                <BadgeCell badge={theirs.get(id)} />
+                                <td>
+                                    <BadgeValue badge={yours.get(id)} />
+                                </td>
+                                <td>
+                                    <BadgeValue badge={theirs.get(id)} />
+                                </td>
                             </tr>
                         ))}
                     </tbody>
@@ -113,4 +142,14 @@ export default definePlugin({
     required: true,
     managedStyle,
     contextMenus: { "user-profile-overflow-menu": compareBadges, "user-context": compareBadges },
+    renderBadgePair: (details: BadgeDetails) => (details.isViewingOtherUser ? <BadgePair {...details} /> : null),
+    patches: [
+        {
+            find: '"view_your_badges_pressed"',
+            replacement: {
+                match: /(function \i\((\i)\)\{let\{badge:\i,viewerBadge:\i,onClose:\i,isViewingOtherUser:\i,targetUsername:\i,displayedUserId:\i,[\s\S]{0,8000}?children:\[)(\i&&\(0,\i\.jsx\)\(\i\.\i,\{type:"info",message:\i\.intl\.format\(\i\.t\.\i,\{onGoToSettings:)/,
+                replace: "$1$self.renderBadgePair($2),$3",
+            },
+        },
+    ],
 });
