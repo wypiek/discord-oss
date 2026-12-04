@@ -1,5 +1,5 @@
 import { In, Not } from "typeorm";
-import { Channel, Emoji, Guild, InstanceBan, Member, Message, Recipient, Session, Sticker, User, UserSettingsProtos } from "@spacebar/database";
+import { AuditLog, Ban, Channel, Emoji, Guild, InstanceBan, Member, Message, Recipient, Session, Sticker, Team, Template, User, UserSettingsProtos } from "@spacebar/database";
 import { ChannelDeleteEvent, ChannelRecipientRemoveEvent, dropGuildTags, emitEvent, Event, MessageDeleteBulkEvent, Rights, UserDeleteEvent } from "@spacebar/util";
 import { ChannelType, PrivateUserProjection } from "@spacebar/schemas";
 import { isProtectedStaffTarget } from "./adminTargets";
@@ -49,12 +49,6 @@ export async function removeAccount(user_id: string, opts: { actor_id: string; r
         where: { id: user_id },
         select: Object.fromEntries([...PrivateUserProjection, "data", "rights"].map((i) => [i, true])),
     });
-
-    if ((opts.persistInstanceBan ?? true) && !(await InstanceBan.findOne({ where: { user_id: user.id } })))
-        await InstanceBan.create({
-            user_id: user.id,
-            reason: opts.reason ?? "<legacy instance ban API - no reason specified>",
-        }).save();
 
     await endUserSessions([user.id], "Account deleted");
     const messages_deleted = await deleteAuthoredMessages([user.id]);
@@ -114,14 +108,35 @@ export async function removeAccount(user_id: string, opts: { actor_id: string; r
     }
 
     for (const member of await Member.find({ where: { id: user.id }, select: { id: true, guild_id: true } })) await Member.removeFromGuild(member.id, member.guild_id);
-    await UserSettingsProtos.delete({ user_id: user.id });
-    await User.delete({ id: user.id });
 
-    await emitEvent({
-        event: "USER_DELETE",
-        user_id: opts.actor_id,
-        data: { user_id: user.id },
-    } satisfies UserDeleteEvent);
+    const removed = await User.getRepository().manager.transaction(async (manager) => {
+        if (manager.connection.options.type === "postgres") {
+            const lockedUser = await manager.findOne(User, { where: { id: user_id }, select: { id: true }, lock: { mode: "pessimistic_write" } });
+            if (!lockedUser) return false;
+        }
+
+        await manager.update(AuditLog, { user_id }, { user_id: () => "NULL" });
+        await manager.update(Ban, { executor_id: user_id }, { executor_id: () => "NULL" });
+        await manager.update(Channel, { owner_id: user_id }, { owner_id: () => "NULL" });
+        await manager.update(Emoji, { user_id }, { user_id: () => "NULL" });
+        await manager.update(Team, { owner_user_id: user_id }, { owner_user_id: () => "NULL" });
+        await manager.update(Template, { creator_id: user_id }, { creator_id: () => "NULL" });
+        await manager.delete(UserSettingsProtos, { user_id });
+        const { affected } = await manager.delete(User, { id: user_id });
+        if (!affected) return false;
+
+        if ((opts.persistInstanceBan ?? true) && !(await manager.existsBy(InstanceBan, { user_id }))) {
+            await manager.save(manager.create(InstanceBan, { user_id, reason: opts.reason ?? "<legacy instance ban API - no reason specified>" }));
+        }
+        return true;
+    });
+
+    if (removed)
+        await emitEvent({
+            event: "USER_DELETE",
+            user_id: opts.actor_id,
+            data: { user_id },
+        } satisfies UserDeleteEvent);
     return messages_deleted;
 }
 
