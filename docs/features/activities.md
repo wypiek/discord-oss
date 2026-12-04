@@ -40,6 +40,6 @@ The server ships one activity, a shared whiteboard, owned by the `official` syst
 
 Server members with Manage Channels can turn **Living Room 2** on or off under **Edit Channel** for each voice channel. Save changes to apply the setting. Living Room 2 is on by default. When you turn it off, the channel opens in the regular call layout.
 
-Open a voice channel in Living Room 2 to see the room controls. Spatial audio pans each participant toward their seat and lowers their volume with distance. Each listener can switch it off. Microphones and shared video audio use their existing paths.
+Living Room 2 shows each participant's equipped avatar decoration, including server profile overrides. The room controls sit below the call header, above the room scene. They use icons at narrow widths. Spatial audio pans each participant toward their seat and lowers their volume with distance. Each listener can switch it off. Microphones and shared video audio use their existing paths.
 
 The duck and plants are shared room objects. Letters go to one participant in the voice channel. They appear in that person's room inbox for up to 30 minutes. Blocking either way prevents delivery and hides previous letters from that sender. Letters and interactions are held in memory by the room's API process.

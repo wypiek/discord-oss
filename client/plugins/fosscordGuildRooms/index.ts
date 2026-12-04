@@ -1,10 +1,17 @@
 import definePlugin from "@utils/types";
-import { ChannelStore, React, useStateFromStores } from "@webpack/common";
+import { findByCodeLazy } from "@webpack";
+import { ChannelStore, React, UserStore, useStateFromStores } from "@webpack/common";
 import { FosscordAuthor } from "../fosscordCore/shared";
 import { LIVING_ROOM_DISABLED, RoomChannel, RoomSetting } from "./RoomSetting";
 import { RoomTools } from "./RoomTools";
 import { bindOutput, unbindOutput } from "./spatialAudio";
 import managedStyle from "./style.css?managed";
+
+const useAvatarDecoration = findByCodeLazy("isAvatarDecorationAnimating:", "onlyAnimateOnHoverOrFocus") as (options: {
+    user: ReturnType<typeof UserStore.getUser>;
+    guildId?: string;
+    size: number;
+}) => { avatarDecorationSrc?: string | null };
 
 function isEnabled(channelId?: string) {
     if (!channelId) return true;
@@ -32,6 +39,9 @@ export default definePlugin({
     },
     render(channelId: string) {
         return React.createElement(RoomTools, { channelId, key: channelId });
+    },
+    useRoomAvatarDecoration(user: ReturnType<typeof UserStore.getUser>, guildId: string | undefined, size: number) {
+        return useAvatarDecoration({ user, guildId, size: size * 1.2 }).avatarDecorationSrc;
     },
     patches: [
         {
@@ -123,6 +133,20 @@ export default definePlugin({
                 match: /(\.getRoomUsers\((\i)\).{1,1200}?role:"region","aria-label":\i\(\),children:\[)/,
                 replace: "$1$self.render($2),",
             },
+        },
+        {
+            find: /avatarDecoration:\i,avatarClassName:\i\?\.avatarClassName,renderIcon:/,
+            group: true,
+            replacement: [
+                {
+                    match: /;(?=if\(null==(\i)\|\|null==(\i)\)return null;let [^;]{1,250}?Math\.ceil\(1\.2\*(\i)\))/,
+                    replace: ";let roomAvatarDecoration=$self.useRoomAvatarDecoration($1,$2,$3);",
+                },
+                {
+                    match: /avatarDecoration:(\i),(?=avatarClassName:)/g,
+                    replace: "avatarDecoration:roomAvatarDecoration??$1,",
+                },
+            ],
         },
         {
             find: "BaseWebRTCConnection.createOutput: ignoring track being torn down",
