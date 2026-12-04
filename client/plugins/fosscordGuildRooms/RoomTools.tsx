@@ -1,11 +1,13 @@
 import type { RenderModalProps } from "@vencord/discord-types";
-import { findByCodeLazy, findStoreLazy } from "@webpack";
+import { findByCodeLazy, findByPropsLazy, findStoreLazy } from "@webpack";
 import { ChannelStore, MediaEngineStore, Modal, openModal, RestAPI, SelectedChannelStore, UserStore, useEffect, useRef, useState, useStateFromStores } from "@webpack/common";
 import { updateRoomAudio } from "./spatialAudio";
 import type { RoomUsers } from "./spatialAudio";
 
 const GuildRoomStore = findStoreLazy("GuildRoomStore") as unknown as { getRoomUsers(id: string): RoomUsers };
 const fetchRoom = findByCodeLazy("GUILD_ROOM_FETCH_SUCCESS", "rejectWithError") as (guildId: string, channelId: string) => Promise<void>;
+const headphones = findByPropsLazy("HeadphonesIcon");
+const envelope = findByPropsLazy("EnvelopeIcon");
 const emptyUsers: RoomUsers = new Map();
 
 type PropState = { count: number; at: number };
@@ -189,39 +191,75 @@ export function RoomTools({ channelId }: { channelId: string }) {
 
     if (!connected || !guildId) return null;
     const freshDuck = state?.props.duck.at && Date.now() - state.props.duck.at < 4500;
+    const letterCount = state?.letters.length ?? 0;
+    const waterCount = state?.props.water.count ?? 0;
     return (
-        <div className="fosscord-room-tools" role="group" aria-label="Room controls">
-            <button
-                type="button"
-                className="fosscord-room-tool"
-                aria-pressed={spatial}
-                onClick={() => {
-                    localStorage.setItem("fosscord-room-spatial", spatial ? "off" : "on");
-                    setSpatial(!spatial);
-                }}
-            >
-                Spatial audio
-            </button>
-            <button type="button" className="fosscord-room-tool" onClick={() => openModal((modal) => <LetterBox modal={modal} path={path} />)}>
-                Letters{state?.letters.length ? ` (${state.letters.length})` : ""}
-            </button>
-            <button type="button" className="fosscord-room-tool" disabled={working} onClick={() => void interact("duck")}>
-                <span key={state?.props.duck.at} className={freshDuck ? "fosscord-room-quack" : undefined} aria-hidden="true">
-                    🦆
-                </span>{" "}
-                Quack
-            </button>
-            <button type="button" className="fosscord-room-tool" disabled={working} onClick={() => void interact("water")}>
-                <span
-                    key={state?.props.water.at}
-                    className={state?.props.water.at && Date.now() - state.props.water.at < 4500 ? "fosscord-room-water" : undefined}
-                    aria-hidden="true"
-                >
-                    🌱
-                </span>{" "}
-                Water plants{state?.props.water.count ? ` (${state.props.water.count})` : ""}
-            </button>
-            {actionError && <p role="alert">{actionError}</p>}
+        <div className="fosscord-room-tools">
+            <div className="fosscord-room-dock" role="group" aria-label="Room controls">
+                <div className="fosscord-room-dock-group">
+                    <button
+                        type="button"
+                        aria-label="Spatial audio"
+                        title="Spatial audio"
+                        aria-pressed={spatial}
+                        onClick={() => {
+                            localStorage.setItem("fosscord-room-spatial", spatial ? "off" : "on");
+                            setSpatial(!spatial);
+                        }}
+                    >
+                        <headphones.HeadphonesIcon size="xs" color="currentColor" aria-hidden="true" />
+                        <span className="fosscord-room-dock-label">Spatial audio</span>
+                    </button>
+                    <button
+                        type="button"
+                        title="Letters"
+                        aria-label={letterCount ? `Letters (${letterCount})` : "Letters"}
+                        onClick={() => openModal((modal) => <LetterBox modal={modal} path={path} />)}
+                    >
+                        <envelope.EnvelopeIcon size="xs" color="currentColor" aria-hidden="true" />
+                        <span className="fosscord-room-dock-label">Letters</span>
+                        {letterCount > 0 && (
+                            <span className="fosscord-room-dock-count" aria-hidden="true">
+                                {letterCount}
+                            </span>
+                        )}
+                    </button>
+                </div>
+                <div className="fosscord-room-dock-group">
+                    <button type="button" title="Quack" aria-label="Quack" disabled={working} onClick={() => void interact("duck")}>
+                        <span key={state?.props.duck.at} className={freshDuck ? "fosscord-room-quack" : undefined} aria-hidden="true">
+                            🦆
+                        </span>
+                        <span className="fosscord-room-dock-label">Quack</span>
+                    </button>
+                    <button
+                        type="button"
+                        title="Water plants"
+                        aria-label={waterCount ? `Water plants (${waterCount})` : "Water plants"}
+                        disabled={working}
+                        onClick={() => void interact("water")}
+                    >
+                        <span
+                            key={state?.props.water.at}
+                            className={state?.props.water.at && Date.now() - state.props.water.at < 4500 ? "fosscord-room-water" : undefined}
+                            aria-hidden="true"
+                        >
+                            🌱
+                        </span>
+                        <span className="fosscord-room-dock-label">Water plants</span>
+                        {waterCount > 0 && (
+                            <span className="fosscord-room-dock-count" aria-hidden="true">
+                                {waterCount}
+                            </span>
+                        )}
+                    </button>
+                </div>
+            </div>
+            {actionError && (
+                <p className="fosscord-room-dock-error" role="alert">
+                    {actionError}
+                </p>
+            )}
         </div>
     );
 }
