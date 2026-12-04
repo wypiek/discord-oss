@@ -38,7 +38,8 @@ test("SQLite migrates, preserves exact IDs, serializes writes, rolls back and su
         return;
     }
     const { initDatabase, closeDatabase } = require("../../dist/database");
-    const { StatusComponent, RateLimit, User, Relationship, Guild, Channel, ScheduledMessage, Recipient, FormerRecipient } = require("../../dist/database/entities");
+    const { AuditLog, Ban, InstanceBan, StatusComponent, RateLimit, User, Relationship, Guild, Channel, ScheduledMessage, Recipient, FormerRecipient } =
+        require("../../dist/database/entities");
     const { sqlArrayIncludes, sqlLike, sqlReturning } = require("../../dist/database/Sql.js");
     const { ArrayContains, ArrayOverlap, ILike } = require("typeorm");
     const { Config } = require("../../dist/util/util/Config.js");
@@ -189,6 +190,19 @@ test("SQLite migrates, preserves exact IDs, serializes writes, rolls back and su
         assert.equal(await User.setHarvest(user.id, harvest("4", 3, new Date().toISOString()), { pending_since: hourAgo, previous_id: "2" }), false);
         assert.equal(await User.setHarvest(user.id, harvest("4", 0, new Date().toISOString()), { pending_since: hourAgo, previous_id: "1" }), true);
         assert.equal((await User.findOne({ where: { id: user.id }, select: { account_preferences: true } })).account_preferences.harvest.harvest_id, "4");
+        const { removeAccount } = require("../../dist/api/util/utility/accountRemoval.js");
+        const log = await AuditLog.create({ guild_id: guild.id, user_id: friend.id, target_id: user.id, action_type: 22, changes: [], reason: "Server rule" }).save();
+        const serverBan = await Ban.create({ guild_id: guild.id, user_id: user.id, executor_id: friend.id, reason: "Server rule" }).save();
+        await removeAccount(friend.id, { actor_id: user.id, persistInstanceBan: true, reason: "Instance rule" });
+        assert.equal(await User.existsBy({ id: friend.id }), false);
+        const keptLog = await AuditLog.findOneByOrFail({ id: log.id });
+        assert.equal(keptLog.user_id, null);
+        assert.equal(keptLog.target_id, user.id);
+        assert.equal(keptLog.reason, "Server rule");
+        const keptBan = await Ban.findOneByOrFail({ id: serverBan.id });
+        assert.equal(keptBan.executor_id, null);
+        assert.equal(keptBan.user_id, user.id);
+        assert.equal((await InstanceBan.findOneByOrFail({ user_id: friend.id })).reason, "Instance rule");
         await closeDatabase();
         const reopened = await initDatabase();
         assert.equal((await StatusComponent.findOneByOrFail({ id })).id, id);

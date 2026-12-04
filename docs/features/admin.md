@@ -85,6 +85,8 @@ The user drawer's badge list gives and takes custom and preset badges. Its "Badg
 
 Select rows, or select the whole page and then every account that matches the search, up to the newest 5,000. The bar above the list then disables or deletes them. Disabling signs the accounts out and can also delete their messages, which needs `MANAGE_MESSAGES`. Deleting needs `MANAGE_USERS`, removes their messages, DMs and memberships, and hands each owned server to the member with the highest role. Your own account and accounts at or above your level are skipped.
 
+The user drawer's **Delete user** and **Delete & ban user** actions keep existing audit log entries and server bans. The deleted account is cleared from the actor field.
+
 ## IP addresses and bans
 
 IP addresses are stored only as keyed hashes, see [ip-hashing.md](../security/ip-hashing.md). The dashboard shows each address as a fingerprint, the first 10 characters of its hash, and the same fingerprint means the same address. The admin API returns the full hash as `ip` and the fingerprint as `fingerprint`.
